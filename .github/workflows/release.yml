@@ -69,9 +69,14 @@ jobs:
           test -f dist/popup.js          || { echo "ERROR: dist/popup.js not found"; exit 1; }
           echo "All expected build artifacts present."
 
+      - name: Verify cross-browser manifest
+        run: |
+          node -e "const m=require('./manifest.json'); const b=m.background||{}; const ok=b.service_worker==='dist/background.js' && b.type==='module' && Array.isArray(b.scripts) && b.scripts.includes('dist/background.js'); if(!ok){console.error('ERROR: manifest.json must declare both background.service_worker and background.scripts');process.exit(1);} console.log('Cross-browser background declarations present.');"
+
       - name: Package extension
         run: |
           # Only include files needed for the extension to run.
+          # One cross-browser ZIP: the same package loads in Chrome and Firefox.
           # Excludes screenshots and other repo-only assets.
           zip -r tubestack-${{ github.ref_name }}.zip \
             manifest.json \

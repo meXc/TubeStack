@@ -8,6 +8,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { StorageAPI } from '../utils/storage.js';
 import { fetchChannelDetailsBatch } from '../utils/youtube-api.js';
+import { collectSubscribedChannels, mergeImportedChannels } from '../utils/subscription-import.js';
 import { log } from '../utils/logger.js';
 
 const MOD = 'useStorageSync';
@@ -150,6 +151,32 @@ export function useStorageSync() {
     log.debug(MOD, `ChannelMap atomically updated (${Object.keys(merged).length} channels total)`);
   }, []);
 
+  /**
+   * Import the subscription channels rendered on the current `/feed/channels`
+   * page into the channel map. Reads fresh storage, merges non-destructively,
+   * writes once, and updates React state.
+   */
+  const importSubscribedChannels = useCallback(async () => {
+    if (!loadedRef.current) {
+      log.warn(MOD, 'Refusing to import subscriptions — data not loaded yet');
+      return { found: 0, added: 0, updated: 0, skipped: 0 };
+    }
+
+    const { channels, skipped } = await collectSubscribedChannels();
+
+    // Read FRESH data from storage so a concurrent write is merged, not clobbered.
+    const stored = await StorageAPI.localGet(['channelMap']);
+    const current = stored.channelMap || {};
+    const { channelMap: merged, added, updated } = mergeImportedChannels(current, channels);
+
+    await StorageAPI.localSet({ channelMap: merged });
+    setChannelMap(merged);
+    channelMapRef.current = merged;
+
+    log.info(MOD, `Subscription import: ${channels.length} found, ${added} added, ${updated} updated, ${skipped} skipped`);
+    return { found: channels.length, added, updated, skipped };
+  }, []);
+
   const updateSettings = useCallback(async (newSettings) => {
     setSettings(prev => ({ ...prev, ...newSettings }));
     const stored = await StorageAPI.localGet(['settings']);
@@ -246,7 +273,7 @@ export function useStorageSync() {
 
   return {
     groups, channelMap, settings, watchedVideos, loading,
-    enrichmentStatus, enrichChannels,
+    enrichmentStatus, enrichChannels, importSubscribedChannels,
     updateGroups, updateChannelMap, updateSettings, toggleWatched,
   };
 }

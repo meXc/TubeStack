@@ -3,6 +3,12 @@
   "name": "TubeStack",
   "version": "0.2.1",
   "description": "Organize your YouTube subscriptions into groups with custom feeds. No API key required.",
+  "minimum_chrome_version": "121",
+  "browser_specific_settings": {
+    "gecko": {
+      "strict_min_version": "160.0"
+    }
+  },
   "permissions": [
     "storage",
     "activeTab"
@@ -13,7 +19,10 @@
   ],
   "background": {
     "service_worker": "dist/background.js",
-    "type": "module"
+    "type": "module",
+    "scripts": [
+      "dist/background.js"
+    ]
   },
   "content_scripts": [
     {
@@ -49,7 +58,8 @@
         "assets/*"
       ],
       "matches": [
-        "https://www.youtube.com/*"
+        "https://www.youtube.com/*",
+        "https://youtube.com/*"
       ]
     }
   ]

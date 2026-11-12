@@ -6,6 +6,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import { useGroups } from '../context/GroupsContext.jsx';
 import { StorageAPI } from '../utils/storage.js';
 import EmojiPicker from './EmojiPicker.jsx';
+import ChannelGroupPicker from './ChannelGroupPicker.jsx';
 import { log } from '../utils/logger.js';
 
 const MOD = 'Dashboard';
@@ -20,11 +21,13 @@ const SIDEBAR_POSITIONS = [
 ];
 
 export default function Dashboard({ onClose }) {
-  const { groups, channelMap, settings, updateGroups, updateChannelMap, updateSettings, enrichChannels, enrichmentStatus } = useGroups();
+  const { groups, channelMap, settings, updateGroups, updateChannelMap, updateSettings, enrichChannels, enrichmentStatus, importSubscribedChannels } = useGroups();
   const [activeTab, setActiveTab] = useState('groups');
   const [newGroupName, setNewGroupName] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [importStatus, setImportStatus] = useState(null);
+  const [refreshStatus, setRefreshStatus] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [emojiPickerGroup, setEmojiPickerGroup] = useState(null); // group.id being edited
   const fileInputRef = useRef(null);
 
@@ -103,6 +106,19 @@ export default function Dashboard({ onClose }) {
     return g?.name || groupId;
   }, [groups]);
 
+  const handleToggleChannelGroup = useCallback(async (chId, groupId) => {
+    const entry = channelMap[chId] || { name: chId, groups: [] };
+    const currentGroups = entry.groups || [];
+    const isInGroup = currentGroups.includes(groupId);
+    const nextGroups = isInGroup
+      ? currentGroups.filter(g => g !== groupId)
+      : [...currentGroups, groupId];
+
+    // Partial update — only this channel's groups change.
+    await updateChannelMap({ [chId]: { groups: nextGroups } });
+    log.info(MOD, `Channel ${chId} ${isInGroup ? 'removed from' : 'added to'} group ${groupId}`);
+  }, [channelMap, updateChannelMap]);
+
   // ─── Import / Export ──────────────────────────────────────────────────────
   const handleExport = useCallback(async () => {
     const result = await StorageAPI.exportData();
@@ -148,6 +164,37 @@ export default function Dashboard({ onClose }) {
     // Reset file input
     if (fileInputRef.current) fileInputRef.current.value = '';
   }, [enrichChannels]);
+
+  // Channels tab Refresh Details: import subscriptions when the current page
+  // renders them, then run the existing detail enrichment.
+  const handleRefreshDetails = useCallback(async () => {
+    if (refreshing) return;
+
+    const path = location.pathname.replace(/\/+$/, '');
+    const onChannelsPage = path === '/feed/channels'
+      || !!document.querySelector('ytd-browse[page-subtype="channels"]');
+    const noChannelsMessage = 'No subscription channels found. Open youtube.com/feed/channels and scroll to load more, then refresh again.';
+
+    setRefreshing(true);
+    try {
+      if (onChannelsPage) {
+        setRefreshStatus('Scanning subscriptions…');
+        const { found, added } = await importSubscribedChannels();
+        setRefreshStatus(found === 0
+          ? noChannelsMessage
+          : `Imported ${added} new channels (${found} found).`);
+      } else {
+        setRefreshStatus(noChannelsMessage);
+      }
+
+      await enrichChannels(true);
+    } catch (err) {
+      log.error(MOD, 'Refresh Details failed', err);
+      setRefreshStatus('Refresh failed. Try reloading the page and refreshing again.');
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshing, importSubscribedChannels, enrichChannels]);
 
   // Enrichment status display
   const enrichStatusText = () => {
@@ -251,12 +298,18 @@ export default function Dashboard({ onClose }) {
                 <button
                   className="ytsm-btn ytsm-btn-secondary"
                   style={{ marginLeft: 8, fontSize: 12, padding: '4px 10px', whiteSpace: 'nowrap' }}
-                  onClick={() => enrichChannels(true)}
-                  disabled={enrichmentStatus === 'running'}
+                  onClick={handleRefreshDetails}
+                  disabled={refreshing || enrichmentStatus === 'running'}
                 >
-                  {enrichmentStatus === 'running' ? '⏳ Fetching...' : '🔄 Refresh Details'}
+                  {refreshing || enrichmentStatus === 'running' ? '⏳ Fetching...' : '🔄 Refresh Details'}
                 </button>
               </div>
+
+              {refreshStatus && (
+                <div style={{ padding: '6px 16px', fontSize: 12, color: 'var(--ytsm-primary)', background: 'var(--ytsm-surface)', borderRadius: 6, margin: '0 0 8px' }}>
+                  {refreshStatus}
+                </div>
+              )}
 
               {enrichStatusText() && (
                 <div style={{ padding: '6px 16px', fontSize: 12, color: 'var(--ytsm-primary)', background: 'var(--ytsm-surface)', borderRadius: 6, margin: '0 0 8px' }}>
@@ -283,6 +336,11 @@ export default function Dashboard({ onClose }) {
                     </div>
                     <div className="ytsm-channel-info">
                       <div className="ytsm-channel-name">{entry.name || chId}</div>
+                      {entry.description && (
+                        <div className="ytsm-channel-description" title={entry.description}>
+                          {entry.description}
+                        </div>
+                      )}
                       <div className="ytsm-channel-groups">
                         {(entry.groups || []).map(gid => (
                           <span key={gid} className="ytsm-channel-group-chip">
@@ -294,6 +352,12 @@ export default function Dashboard({ onClose }) {
                         )}
                       </div>
                     </div>
+                    <ChannelGroupPicker
+                      channelId={chId}
+                      entry={entry}
+                      groups={groups}
+                      onToggleGroup={handleToggleChannelGroup}
+                    />
                   </div>
                 ))}
                 {channelEntries.length > 100 && (

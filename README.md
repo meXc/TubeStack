@@ -51,9 +51,13 @@ Assign specific YouTube channels to your distinct groups with a few simple click
   <img src="assets/screenshots/dashboard_channels.png" alt="Dashboard Channels" />
 </p>
 
+To populate your channel list from your existing subscriptions, open `https://www.youtube.com/feed/channels`, open the TubeStack Dashboard, go to **Channels**, and click **Refresh Details**. TubeStack imports the subscription channels currently rendered on the page, including their names, avatars, and descriptions, then refreshes their details. YouTube lazy-loads long subscription lists, so scroll down to load more channels before clicking **Refresh Details** again. Use the **Add to Group** control on each channel row to assign an imported channel to your groups without leaving the Dashboard.
+
 ## Setup and Installation
 
 ### Option 1: Quick Install (Loading the ZIP)
+
+TubeStack requires **Chrome 121 or newer** or **Firefox 160 or newer**. The release ZIP contains `manifest.json`, `LICENSE`, `dist/`, and `assets/icons/`; the same extracted folder works in both browsers.
 
 1. Download the latest compiled `.zip` file from the repository releases.
 2. Extract the contents of the ZIP file to a folder on your computer.
@@ -61,6 +65,8 @@ Assign specific YouTube channels to your distinct groups with a few simple click
 4. Enable **Developer mode** (usually found in the top right corner).
 5. Click **Load unpacked** and select the extracted folder.
 6. TubeStack is now installed and ready to be set up!
+
+For Firefox, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and select the `manifest.json` file in the extracted folder. Temporary add-ons are removed when Firefox restarts, so repeat this step after each restart.
 
 ### Option 2: Clean Install from Source 
 
@@ -79,7 +85,18 @@ If you wish to build the extension yourself from its source files, ensure you ha
    ```bash
    npm run build
    ```
-   *This command will generate a compiled `dist` directory.*
+   *This command generates one cross-browser `dist` directory containing `content-bundle.js`, `content-bundle.css`, `background.js`, `popup.html`, `popup.js`, and the copied `assets/` folder. The same build loads in Chrome 121+ and Firefox 160+.*
 5. Open your browser and navigate to the extensions page (e.g., `chrome://extensions/`).
 6. Enable **Developer mode**.
-7. Click **Load unpacked** and select the newly created `dist` folder located inside the project directory.
+7. Click **Load unpacked** and select the project root directory (the folder containing `manifest.json` and `dist/`).
+
+#### Loading in Firefox 160+
+
+Firefox runs Manifest V3 background code as an event page declared by `background.scripts`, so the same build works there without a separate package.
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on…**.
+3. Select the `manifest.json` file in the project root (or in the root of the extracted release ZIP).
+4. TubeStack loads immediately.
+
+Firefox removes temporary add-ons when the browser restarts, so repeat these steps after each restart.

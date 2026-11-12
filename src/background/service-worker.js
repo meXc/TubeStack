@@ -7,6 +7,8 @@
  *  - Auto-migrates from sync to local on first run
  */
 
+import { storageGet, storageSet } from '../shared/browser-api.js';
+
 // ─── Default Data ─────────────────────────────────────────────────────────────
 
 const DEFAULT_STORAGE = {
@@ -26,9 +28,9 @@ const DEFAULT_STORAGE = {
 
 chrome.runtime.onInstalled.addListener(async (details) => {
   if (details.reason === 'install') {
-    const existing = await chrome.storage.local.get(null);
+    const existing = await storageGet('local', null);
     if (!existing.groups) {
-      await chrome.storage.local.set({
+      await storageSet('local', {
         groups: DEFAULT_STORAGE.groups,
         channelMap: DEFAULT_STORAGE.channelMap,
         watchedVideos: DEFAULT_STORAGE.watchedVideos,
@@ -42,11 +44,11 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   if (details.reason === 'update') {
     // Migrate from sync to local if needed
     try {
-      const syncData = await chrome.storage.sync.get(['groups', 'settings']);
+      const syncData = await storageGet('sync', ['groups', 'settings']);
       if (syncData.groups && syncData.groups.length > 0) {
-        const localData = await chrome.storage.local.get('groups');
+        const localData = await storageGet('local', 'groups');
         if (!localData.groups || localData.groups.length === 0) {
-          await chrome.storage.local.set({
+          await storageSet('local', {
             groups: syncData.groups,
             settings: { ...DEFAULT_STORAGE.settings, ...syncData.settings },
           });
@@ -77,56 +79,56 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 const messageHandlers = {
   GET_GROUPS: async () => {
-    const data = await chrome.storage.local.get('groups');
+    const data = await storageGet('local', 'groups');
     return { groups: data.groups || [] };
   },
 
   SAVE_GROUPS: async (payload) => {
-    await chrome.storage.local.set({ groups: payload.groups });
+    await storageSet('local', { groups: payload.groups });
     return { success: true };
   },
 
   GET_CHANNEL_MAP: async () => {
-    const data = await chrome.storage.local.get('channelMap');
+    const data = await storageGet('local', 'channelMap');
     return { channelMap: data.channelMap || {} };
   },
 
   SAVE_CHANNEL_MAP: async (payload) => {
-    await chrome.storage.local.set({ channelMap: payload.channelMap });
+    await storageSet('local', { channelMap: payload.channelMap });
     return { success: true };
   },
 
   GET_SETTINGS: async () => {
-    const data = await chrome.storage.local.get('settings');
+    const data = await storageGet('local', 'settings');
     return { settings: { ...DEFAULT_STORAGE.settings, ...data.settings } };
   },
 
   SAVE_SETTINGS: async (payload) => {
-    const existing = await chrome.storage.local.get('settings');
+    const existing = await storageGet('local', 'settings');
     const merged = { ...DEFAULT_STORAGE.settings, ...existing.settings, ...payload.settings };
-    await chrome.storage.local.set({ settings: merged });
+    await storageSet('local', { settings: merged });
     return { success: true };
   },
 
   GET_WATCHED: async () => {
-    const data = await chrome.storage.local.get('watchedVideos');
+    const data = await storageGet('local', 'watchedVideos');
     return { watchedVideos: data.watchedVideos || {} };
   },
 
   TOGGLE_WATCHED: async (payload) => {
-    const data = await chrome.storage.local.get('watchedVideos');
+    const data = await storageGet('local', 'watchedVideos');
     const watched = data.watchedVideos || {};
     if (watched[payload.videoId]) {
       delete watched[payload.videoId];
     } else {
       watched[payload.videoId] = Date.now();
     }
-    await chrome.storage.local.set({ watchedVideos: watched });
+    await storageSet('local', { watchedVideos: watched });
     return { watchedVideos: watched };
   },
 
   EXPORT_DATA: async () => {
-    const data = await chrome.storage.local.get(null);
+    const data = await storageGet('local', null);
     return {
       exportData: {
         ...data,
@@ -157,25 +159,25 @@ const messageHandlers = {
 // ─── Import Handlers ──────────────────────────────────────────────────────────
 
 async function importNativeFormat(data) {
-  const existing = await chrome.storage.local.get(['groups', 'channelMap', 'watchedVideos', 'settings']);
+  const existing = await storageGet('local', ['groups', 'channelMap', 'watchedVideos', 'settings']);
   
   if (data.groups) {
     // Merge: add new groups, skip duplicates by name
     const existingNames = new Set((existing.groups || []).map(g => g.name));
     const newGroups = data.groups.filter(g => !existingNames.has(g.name));
     const mergedGroups = [...(existing.groups || []), ...newGroups];
-    await chrome.storage.local.set({ groups: mergedGroups });
+    await storageSet('local', { groups: mergedGroups });
   }
   if (data.channelMap) {
     const merged = { ...(existing.channelMap || {}), ...data.channelMap };
-    await chrome.storage.local.set({ channelMap: merged });
+    await storageSet('local', { channelMap: merged });
   }
   if (data.settings) {
-    await chrome.storage.local.set({ settings: { ...DEFAULT_STORAGE.settings, ...data.settings } });
+    await storageSet('local', { settings: { ...DEFAULT_STORAGE.settings, ...data.settings } });
   }
   if (data.watchedVideos) {
     const merged = { ...(existing.watchedVideos || {}), ...data.watchedVideos };
-    await chrome.storage.local.set({ watchedVideos: merged });
+    await storageSet('local', { watchedVideos: merged });
   }
   
   console.log('[YTSM:SW] Native import complete.');
@@ -194,7 +196,7 @@ function isPocketTubeFormat(data) {
 }
 
 async function importPocketTubeFormat(data) {
-  const existing = await chrome.storage.local.get(['groups', 'channelMap']);
+  const existing = await storageGet('local', ['groups', 'channelMap']);
   const existingGroups = existing.groups || [];
   const existingChannelMap = existing.channelMap || {};
   const existingNames = new Set(existingGroups.map(g => g.name));
@@ -252,7 +254,7 @@ async function importPocketTubeFormat(data) {
   }
 
   const mergedGroups = [...existingGroups, ...newGroups];
-  await chrome.storage.local.set({ groups: mergedGroups, channelMap: newChannelMap });
+  await storageSet('local', { groups: mergedGroups, channelMap: newChannelMap });
   
   console.log(`[YTSM:SW] PocketTube import complete: ${newGroups.length} new groups, ${Object.keys(groupEntries).length} total groups processed.`);
   return { success: true, format: 'pockettube', newGroups: newGroups.length };

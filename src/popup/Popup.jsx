@@ -4,6 +4,19 @@
  */
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
+import { tabsQuery } from '../shared/browser-api.js';
+
+/**
+ * Query tabs without letting a missing permission or browser API break the
+ * popup. Failures resolve an empty array so existing fallback UI still renders.
+ */
+async function queryTabs(queryInfo) {
+  try {
+    return await tabsQuery(queryInfo);
+  } catch {
+    return [];
+  }
+}
 
 function Popup() {
   const [stats, setStats] = useState({ groups: 0, channels: 0, watched: 0, ungrouped: 0 });
@@ -53,7 +66,7 @@ function Popup() {
 
     async function checkSession() {
       try {
-        const [tab] = await chrome.tabs.query({ url: 'https://www.youtube.com/*' });
+        const [tab] = await queryTabs({ url: 'https://www.youtube.com/*' });
         if (tab) {
           chrome.tabs.sendMessage(tab.id, { type: 'CHECK_SESSION' }, (resp) => {
             if (chrome.runtime.lastError || !resp) {
@@ -79,7 +92,7 @@ function Popup() {
   }, []);
 
   const handleOpenDashboard = async () => {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [tab] = await queryTabs({ active: true, currentWindow: true });
     if (tab?.url?.includes('youtube.com')) {
       chrome.tabs.sendMessage(tab.id, { type: 'OPEN_DASHBOARD' });
       window.close();
