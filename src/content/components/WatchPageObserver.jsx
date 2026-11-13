@@ -6,10 +6,10 @@
  * channel map to load, resolves the page's video and channel, records at most
  * once per mount, and skips channels that are not stored.
  */
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useGroups } from '../context/GroupsContext.jsx';
-import { parseCurrentWatchVideo, resolveCurrentWatchChannelId } from '../utils/youtube-api.js';
 import { log } from '../utils/logger.js';
+import { parseCurrentWatchVideo, resolveCurrentWatchChannelId } from '../utils/youtube-api.js';
 
 const MOD = 'WatchPageObserver';
 const RETRY_DELAY = 500;

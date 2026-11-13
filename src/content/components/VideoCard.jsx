@@ -1,9 +1,4 @@
-/**
- * VideoCard — Reusable video card component.
- * Renders thumbnail, title, channel, duration, views, and time ago.
- */
-import React from 'react';
-import { formatDuration, formatViews, formatTimeAgo } from '../utils/youtube-api.js';
+import { formatDuration, formatTimeAgo, formatViews } from '../utils/youtube-api.js';
 
 export default function VideoCard({ video, watched, onToggleWatched }) {
   const thumbnail = video.thumbnail || `https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`;
@@ -18,26 +13,32 @@ export default function VideoCard({ video, watched, onToggleWatched }) {
   };
 
   return (
+    // The card-wide click is a mouse convenience; keyboard users activate the
+    // nested title/channel links instead of a fake interactive role.
+    // biome-ignore lint/a11y/noStaticElementInteractions: card-wide click delegates to nested links
+    // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard users use the nested links
     <div className="ytsm-video-card" onClick={handleClick}>
       <div className="ytsm-video-thumb-wrapper">
-        <img
-          src={thumbnail}
-          alt={video.title}
-          loading="lazy"
-        />
-        {duration && (
-          <span className="ytsm-video-duration">{duration}</span>
-        )}
+        <img src={thumbnail} alt={video.title} loading="lazy" />
+        {duration && <span className="ytsm-video-duration">{duration}</span>}
         {video.isLive && (
-          <span className="ytsm-video-duration" style={{ background: '#c00' }}>LIVE</span>
+          <span className="ytsm-video-duration" style={{ background: '#c00' }}>
+            LIVE
+          </span>
         )}
         {onToggleWatched && (
           <button
+            type="button"
             className={`ytsm-video-watched-btn ${watched ? 'watched' : ''}`}
-            onClick={(e) => { e.stopPropagation(); onToggleWatched(video); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleWatched(video);
+            }}
             title={watched ? 'Mark as unwatched' : 'Mark as watched'}
           >
-            <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
+            </svg>
           </button>
         )}
       </div>
@@ -50,7 +51,7 @@ export default function VideoCard({ video, watched, onToggleWatched }) {
         {video.title}
       </a>
       <div className="ytsm-video-meta">
-        <a 
+        <a
           className="ytsm-video-channel-link"
           href={video.channelId ? `https://www.youtube.com/channel/${video.channelId}` : '#'}
           onClick={(e) => e.stopPropagation()}

@@ -2,15 +2,15 @@
  * EmojiPicker — Lightweight emoji picker for group icons.
  * Curated set of ~60 emojis across categories.
  */
-import React, { useState, useRef, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const EMOJI_CATEGORIES = {
-  'Smileys': ['😀', '😎', '🤓', '🔥', '⭐', '💡', '❤️', '💪', '🎯', '🚀'],
-  'Tech': ['💻', '🖥️', '⌨️', '🎮', '📱', '🔧', '⚙️', '🤖', '🧠', '📡'],
-  'Media': ['🎬', '🎵', '📺', '🎨', '📸', '🎙️', '📻', '🎧', '🎭', '📰'],
-  'Nature': ['🌍', '🌊', '🌲', '🌸', '🐱', '🐕', '🦊', '🐸', '🦅', '🌙'],
-  'Objects': ['💰', '💎', '🏆', '🎓', '📚', '✏️', '🔬', '🧪', '⚡', '🛡️'],
-  'Symbols': ['✅', '❌', '⚠️', '💬', '🏷️', '📌', '🔖', '🏁', '♻️', '🔔'],
+  Smileys: ['😀', '😎', '🤓', '🔥', '⭐', '💡', '❤️', '💪', '🎯', '🚀'],
+  Tech: ['💻', '🖥️', '⌨️', '🎮', '📱', '🔧', '⚙️', '🤖', '🧠', '📡'],
+  Media: ['🎬', '🎵', '📺', '🎨', '📸', '🎙️', '📻', '🎧', '🎭', '📰'],
+  Nature: ['🌍', '🌊', '🌲', '🌸', '🐱', '🐕', '🦊', '🐸', '🦅', '🌙'],
+  Objects: ['💰', '💎', '🏆', '🎓', '📚', '✏️', '🔬', '🧪', '⚡', '🛡️'],
+  Symbols: ['✅', '❌', '⚠️', '💬', '🏷️', '📌', '🔖', '🏁', '♻️', '🔔'],
 };
 
 export default function EmojiPicker({ onSelect, onClose }) {
@@ -31,8 +31,9 @@ export default function EmojiPicker({ onSelect, onClose }) {
   return (
     <div className="ytsm-emoji-picker" ref={pickerRef}>
       <div className="ytsm-emoji-categories">
-        {Object.keys(EMOJI_CATEGORIES).map(cat => (
+        {Object.keys(EMOJI_CATEGORIES).map((cat) => (
           <button
+            type="button"
             key={cat}
             className={`ytsm-emoji-cat-btn ${activeCategory === cat ? 'active' : ''}`}
             onClick={() => setActiveCategory(cat)}
@@ -43,8 +44,9 @@ export default function EmojiPicker({ onSelect, onClose }) {
         ))}
       </div>
       <div className="ytsm-emoji-grid">
-        {EMOJI_CATEGORIES[activeCategory].map(emoji => (
+        {EMOJI_CATEGORIES[activeCategory].map((emoji) => (
           <button
+            type="button"
             key={emoji}
             className="ytsm-emoji-btn"
             onClick={() => {
@@ -57,6 +59,7 @@ export default function EmojiPicker({ onSelect, onClose }) {
         ))}
       </div>
       <button
+        type="button"
         className="ytsm-emoji-clear-btn"
         onClick={() => {
           onSelect?.(null); // Clear custom icon → back to letter

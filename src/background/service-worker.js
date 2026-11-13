@@ -1,7 +1,7 @@
 /**
  * TubeStack — Background Service Worker
  * Handles storage, message routing, PocketTube import detection.
- * 
+ *
  * Storage strategy:
  *  - chrome.storage.local for everything (no sync quota limits)
  *  - Auto-migrates from sync to local on first run
@@ -139,13 +139,13 @@ const messageHandlers = {
 
   IMPORT_DATA: async (payload) => {
     const data = payload.data;
-    
+
     // Detect format: our native format vs PocketTube/third-party
     if (data.groups && Array.isArray(data.groups)) {
       // Native format — direct import
       return await importNativeFormat(data);
     }
-    
+
     if (data.ysc_collection || isPocketTubeFormat(data)) {
       // PocketTube format detected
       return await importPocketTubeFormat(data);
@@ -160,11 +160,11 @@ const messageHandlers = {
 
 async function importNativeFormat(data) {
   const existing = await storageGet('local', ['groups', 'channelMap', 'watchedVideos', 'settings']);
-  
+
   if (data.groups) {
     // Merge: add new groups, skip duplicates by name
-    const existingNames = new Set((existing.groups || []).map(g => g.name));
-    const newGroups = data.groups.filter(g => !existingNames.has(g.name));
+    const existingNames = new Set((existing.groups || []).map((g) => g.name));
+    const newGroups = data.groups.filter((g) => !existingNames.has(g.name));
     const mergedGroups = [...(existing.groups || []), ...newGroups];
     await storageSet('local', { groups: mergedGroups });
   }
@@ -179,7 +179,7 @@ async function importNativeFormat(data) {
     const merged = { ...(existing.watchedVideos || {}), ...data.watchedVideos };
     await storageSet('local', { watchedVideos: merged });
   }
-  
+
   console.log('[YTSM:SW] Native import complete.');
   return { success: true, format: 'native' };
 }
@@ -188,7 +188,12 @@ function isPocketTubeFormat(data) {
   // Check if the data has group-name keys whose values are arrays of UC IDs
   for (const [key, value] of Object.entries(data)) {
     if (key.startsWith('ysc_')) continue;
-    if (Array.isArray(value) && value.length > 0 && typeof value[0] === 'string' && value[0].startsWith('UC')) {
+    if (
+      Array.isArray(value) &&
+      value.length > 0 &&
+      typeof value[0] === 'string' &&
+      value[0].startsWith('UC')
+    ) {
       return true;
     }
   }
@@ -199,18 +204,18 @@ async function importPocketTubeFormat(data) {
   const existing = await storageGet('local', ['groups', 'channelMap']);
   const existingGroups = existing.groups || [];
   const existingChannelMap = existing.channelMap || {};
-  const existingNames = new Set(existingGroups.map(g => g.name));
-  
+  const existingNames = new Set(existingGroups.map((g) => g.name));
+
   const newGroups = [];
   const newChannelMap = { ...existingChannelMap };
 
   // Extract group names from ysc_collection or from top-level keys
   const groupEntries = {};
-  
+
   for (const [key, value] of Object.entries(data)) {
     // Skip PocketTube metadata keys
     if (key.startsWith('ysc_') || key === 'exportTimestamp' || key === 'exportVersion') continue;
-    
+
     if (Array.isArray(value) && value.length > 0 && typeof value[0] === 'string') {
       groupEntries[key] = value;
     }
@@ -220,7 +225,7 @@ async function importPocketTubeFormat(data) {
     // Skip if group already exists
     if (existingNames.has(groupName)) {
       // But still add channels to the existing group's channel map
-      const existingGroup = existingGroups.find(g => g.name === groupName);
+      const existingGroup = existingGroups.find((g) => g.name === groupName);
       if (existingGroup) {
         for (const chId of channelIds) {
           if (!newChannelMap[chId]) {
@@ -255,12 +260,14 @@ async function importPocketTubeFormat(data) {
 
   const mergedGroups = [...existingGroups, ...newGroups];
   await storageSet('local', { groups: mergedGroups, channelMap: newChannelMap });
-  
-  console.log(`[YTSM:SW] PocketTube import complete: ${newGroups.length} new groups, ${Object.keys(groupEntries).length} total groups processed.`);
+
+  console.log(
+    `[YTSM:SW] PocketTube import complete: ${newGroups.length} new groups, ${Object.keys(groupEntries).length} total groups processed.`,
+  );
   return { success: true, format: 'pockettube', newGroups: newGroups.length };
 }
 
 function generateId() {
   // crypto.randomUUID not available in service workers on all browsers
-  return 'g_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 9);
+  return `g_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 9)}`;
 }

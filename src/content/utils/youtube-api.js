@@ -1,6 +1,6 @@
 /**
  * YouTube Internal API — Fetches video feeds and channel data.
- * 
+ *
  * Architecture:
  *  1. RSS feed (PRIMARY) — /feeds/videos.xml?channel_id=UC… — no auth, up to 15 recent, instant
  *  2. InnerTube browse (FALLBACK) — youtubei/v1/browse — auth via cookies, pagination
@@ -18,7 +18,10 @@ const _resolvedIds = new Map(); // handle/slug → UC ID (persists for session)
 function _cacheGet(key) {
   const entry = _cache.get(key);
   if (!entry) return null;
-  if (Date.now() - entry.ts > CACHE_TTL) { _cache.delete(key); return null; }
+  if (Date.now() - entry.ts > CACHE_TTL) {
+    _cache.delete(key);
+    return null;
+  }
   return entry.data;
 }
 
@@ -46,7 +49,10 @@ function _getConfig() {
     return {
       apiKey: 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8',
       clientVersion: '2.20250101.01.00',
-      hl: 'en', gl: 'US', visitorData: '', sessionIndex: '',
+      hl: 'en',
+      gl: 'US',
+      visitorData: '',
+      sessionIndex: '',
     };
   }
 }
@@ -64,7 +70,9 @@ function _buildContext(cfg) {
 }
 
 // ── Core InnerTube POST ───────────────────────────────────────────────────────
-function _sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+function _sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
 
 async function _post(endpoint, body, retries = 2) {
   const cfg = _getConfig();
@@ -79,7 +87,7 @@ async function _post(endpoint, body, retries = 2) {
           'X-YouTube-Client-Name': '1',
           'X-YouTube-Client-Version': cfg.clientVersion,
           'X-Goog-AuthUser': cfg.sessionIndex,
-          'Origin': 'https://www.youtube.com',
+          Origin: 'https://www.youtube.com',
         },
         credentials: 'include',
         body: JSON.stringify({ context: _buildContext(cfg), ...body }),
@@ -125,7 +133,7 @@ export async function resolveChannelId(input) {
   try {
     const data = await _post('navigation/resolve_url', { url: resolveUrl });
     const channelId = data?.endpoint?.browseEndpoint?.browseId;
-    if (channelId && channelId.startsWith('UC')) {
+    if (channelId?.startsWith('UC')) {
       _resolvedIds.set(input, channelId);
       log.info(MOD, `Resolved ${input} → ${channelId}`);
       return channelId;
@@ -144,7 +152,7 @@ export async function resolveChannelId(input) {
  * Returns { name, avatar } or null on failure.
  */
 export async function fetchChannelDetails(channelId) {
-  if (!channelId || !channelId.startsWith('UC')) return null;
+  if (!channelId?.startsWith('UC')) return null;
 
   const cacheKey = `details:${channelId}`;
   const cached = _cacheGet(cacheKey);
@@ -154,9 +162,8 @@ export async function fetchChannelDetails(channelId) {
     const data = await _post('browse', { browseId: channelId });
 
     // Extract from C4 header
-    const header = data?.header?.c4TabbedHeaderRenderer
-      || data?.header?.pageHeaderRenderer;
-    
+    const header = data?.header?.c4TabbedHeaderRenderer || data?.header?.pageHeaderRenderer;
+
     let name = null;
     let avatar = null;
 
@@ -166,15 +173,21 @@ export async function fetchChannelDetails(channelId) {
     if (header?.avatar?.thumbnails?.length) {
       // Pick the smallest that's at least 88px
       const thumbs = header.avatar.thumbnails;
-      avatar = (thumbs.find(t => t.width >= 88) || thumbs[thumbs.length - 1])?.url || null;
+      avatar = (thumbs.find((t) => t.width >= 88) || thumbs[thumbs.length - 1])?.url || null;
     }
 
     // Fallback: pageHeaderRenderer (newer format)
     if (!name && data?.header?.pageHeaderRenderer?.pageTitle) {
       name = data.header.pageHeaderRenderer.pageTitle;
     }
-    if (!avatar && data?.header?.pageHeaderRenderer?.content?.pageHeaderViewModel?.image?.decoratedAvatarViewModel?.avatar?.avatarViewModel?.image?.sources?.length) {
-      avatar = data.header.pageHeaderRenderer.content.pageHeaderViewModel.image.decoratedAvatarViewModel.avatar.avatarViewModel.image.sources[0]?.url || null;
+    if (
+      !avatar &&
+      data?.header?.pageHeaderRenderer?.content?.pageHeaderViewModel?.image
+        ?.decoratedAvatarViewModel?.avatar?.avatarViewModel?.image?.sources?.length
+    ) {
+      avatar =
+        data.header.pageHeaderRenderer.content.pageHeaderViewModel.image.decoratedAvatarViewModel
+          .avatar.avatarViewModel.image.sources[0]?.url || null;
     }
 
     // Another fallback: metadata
@@ -254,9 +267,7 @@ async function _fetchRSS(channelId) {
     const title = entry.querySelector('title')?.textContent || '';
     const published = entry.querySelector('published')?.textContent || '';
     const updated = entry.querySelector('updated')?.textContent || '';
-    const viewCount = parseInt(
-      entry.querySelector('statistics')?.getAttribute('views') || '0'
-    );
+    const viewCount = parseInt(entry.querySelector('statistics')?.getAttribute('views') || '0', 10);
 
     // Extract thumbnail from media:group > media:thumbnail
     const mediaThumbnail = entry.getElementsByTagName('media:thumbnail')[0];
@@ -383,26 +394,24 @@ function _parseChannelBrowseResponse(data, channelId) {
 function _parseVideoRenderer(vr, channelId) {
   if (!vr?.videoId) return null;
 
-  const durationText = vr.thumbnailOverlays
-    ?.find((o) => o.thumbnailOverlayTimeStatusRenderer)
-    ?.thumbnailOverlayTimeStatusRenderer?.text?.simpleText || '';
+  const durationText =
+    vr.thumbnailOverlays?.find((o) => o.thumbnailOverlayTimeStatusRenderer)
+      ?.thumbnailOverlayTimeStatusRenderer?.text?.simpleText || '';
 
-  const isShort = vr.navigationEndpoint?.reelWatchEndpoint != null ||
-    vr.thumbnailOverlays?.some((o) =>
-      o.thumbnailOverlayTimeStatusRenderer?.style === 'SHORTS'
-    );
+  const isShort =
+    vr.navigationEndpoint?.reelWatchEndpoint != null ||
+    vr.thumbnailOverlays?.some((o) => o.thumbnailOverlayTimeStatusRenderer?.style === 'SHORTS');
 
-  const isLive = vr.badges?.some((b) =>
-    b.metadataBadgeRenderer?.style === 'BADGE_STYLE_TYPE_LIVE_NOW' ||
-    b.metadataBadgeRenderer?.label === 'LIVE'
-  ) || vr.thumbnailOverlays?.some((o) =>
-    o.thumbnailOverlayTimeStatusRenderer?.style === 'LIVE'
-  );
+  const isLive =
+    vr.badges?.some(
+      (b) =>
+        b.metadataBadgeRenderer?.style === 'BADGE_STYLE_TYPE_LIVE_NOW' ||
+        b.metadataBadgeRenderer?.label === 'LIVE',
+    ) || vr.thumbnailOverlays?.some((o) => o.thumbnailOverlayTimeStatusRenderer?.style === 'LIVE');
 
-  const isPremiere = vr.upcomingEventData != null ||
-    vr.thumbnailOverlays?.some((o) =>
-      o.thumbnailOverlayTimeStatusRenderer?.style === 'UPCOMING'
-    );
+  const isPremiere =
+    vr.upcomingEventData != null ||
+    vr.thumbnailOverlays?.some((o) => o.thumbnailOverlayTimeStatusRenderer?.style === 'UPCOMING');
 
   const relativeTime = _getText(vr.publishedTimeText) || '';
   const publishedAt = relativeTime ? _relativeToApproxDate(relativeTime) : '';
@@ -431,9 +440,9 @@ function _parseVideoRenderer(vr, channelId) {
 function _parseGridVideoRenderer(vr, channelId) {
   if (!vr?.videoId) return null;
 
-  const durationText = vr.thumbnailOverlays
-    ?.find((o) => o.thumbnailOverlayTimeStatusRenderer)
-    ?.thumbnailOverlayTimeStatusRenderer?.text?.simpleText || '';
+  const durationText =
+    vr.thumbnailOverlays?.find((o) => o.thumbnailOverlayTimeStatusRenderer)
+      ?.thumbnailOverlayTimeStatusRenderer?.text?.simpleText || '';
 
   const relativeTime = _getText(vr.publishedTimeText) || '';
   const thumbs = vr.thumbnail?.thumbnails || [];
@@ -448,9 +457,14 @@ function _parseGridVideoRenderer(vr, channelId) {
     publishedRelative: relativeTime,
     duration: _parseDurationText(durationText),
     viewCount: _parseViewText(_getText(vr.viewCountText) || _getText(vr.shortViewCountText) || ''),
-    isLive: vr.thumbnailOverlays?.some((o) => o.thumbnailOverlayTimeStatusRenderer?.style === 'LIVE') || false,
+    isLive:
+      vr.thumbnailOverlays?.some((o) => o.thumbnailOverlayTimeStatusRenderer?.style === 'LIVE') ||
+      false,
     isShort: false,
-    isPremiere: vr.thumbnailOverlays?.some((o) => o.thumbnailOverlayTimeStatusRenderer?.style === 'UPCOMING') || false,
+    isPremiere:
+      vr.thumbnailOverlays?.some(
+        (o) => o.thumbnailOverlayTimeStatusRenderer?.style === 'UPCOMING',
+      ) || false,
     thumbnail,
     source: 'innertube',
   };
@@ -463,19 +477,22 @@ function _extractContinuationToken(data) {
   for (const tab of tabs) {
     const contents = tab.tabRenderer?.content?.richGridRenderer?.contents || [];
     for (const item of contents) {
-      const token = item?.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
+      const token =
+        item?.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
       if (token) return token;
     }
   }
   for (const tab of tabs) {
     for (const section of tab.tabRenderer?.content?.sectionListRenderer?.contents || []) {
-      const token = section?.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
+      const token =
+        section?.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
       if (token) return token;
     }
   }
   for (const action of data.onResponseReceivedActions || []) {
     for (const item of action.appendContinuationItemsAction?.continuationItems || []) {
-      const token = item?.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
+      const token =
+        item?.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
       if (token) return token;
     }
   }
@@ -507,10 +524,12 @@ export async function getChannelVideos(channelId, maxCount = 15, channelName = '
         try {
           const itVideos = await _browseChannelVideos(resolvedId, maxCount);
           // Merge: use RSS videos (more accurate timestamps) + InnerTube extras
-          const rssIds = new Set(videos.map(v => v.videoId));
-          const extras = itVideos.filter(v => !rssIds.has(v.videoId));
+          const rssIds = new Set(videos.map((v) => v.videoId));
+          const extras = itVideos.filter((v) => !rssIds.has(v.videoId));
           videos = [...videos, ...extras];
-        } catch (_) { /* RSS data is sufficient */ }
+        } catch (_) {
+          /* RSS data is sufficient */
+        }
       }
       videos = videos.slice(0, maxCount);
     }
@@ -527,7 +546,9 @@ export async function getChannelVideos(channelId, maxCount = 15, channelName = '
 
   // Apply channel name from our stored map
   if (channelName) {
-    videos.forEach((v) => { if (!v.channelName) v.channelName = channelName; });
+    videos.forEach((v) => {
+      if (!v.channelName) v.channelName = channelName;
+    });
   }
 
   return videos;
@@ -581,7 +602,10 @@ export async function getGroupVideos(channelIds, channelMap = {}, maxPerChannel 
     await _sleep(30);
   }
 
-  log.info(MOD, `Group fetch complete: ${results.success} ok, ${results.failed} failed, ${allVideos.length} videos total`);
+  log.info(
+    MOD,
+    `Group fetch complete: ${results.success} ok, ${results.failed} failed, ${allVideos.length} videos total`,
+  );
 
   // Sort by published date — newest first
   allVideos.sort((a, b) => {
@@ -599,7 +623,7 @@ export async function getGroupVideos(channelIds, channelMap = {}, maxPerChannel 
 export function parseCurrentVideoChannelId() {
   // Method 1: Channel link in the owner section (most reliable in content scripts)
   const ownerLinks = document.querySelectorAll(
-    '#owner a[href*="/channel/"], #owner a[href*="/@"], ytd-video-owner-renderer a[href*="/channel/"], ytd-video-owner-renderer a[href*="/@"]'
+    '#owner a[href*="/channel/"], #owner a[href*="/@"], ytd-video-owner-renderer a[href*="/channel/"], ytd-video-owner-renderer a[href*="/@"]',
   );
   for (const link of ownerLinks) {
     const href = link.getAttribute('href') || '';
@@ -611,7 +635,7 @@ export function parseCurrentVideoChannelId() {
   const metaChannelId = document.querySelector('meta[itemprop="channelId"]');
   if (metaChannelId) {
     const val = metaChannelId.getAttribute('content');
-    if (val && val.startsWith('UC')) return val;
+    if (val?.startsWith('UC')) return val;
   }
 
   // Method 3: Any channel link on the page
@@ -624,7 +648,7 @@ export function parseCurrentVideoChannelId() {
   // Method 4: Script tag text (ytInitialPlayerResponse might be server-rendered)
   for (const s of document.querySelectorAll('script:not([src])')) {
     const t = s.textContent;
-    if (t && t.includes('channelId')) {
+    if (t?.includes('channelId')) {
       const m = t.match(/"channelId"\s*:\s*"(UC[\w-]+)"/);
       if (m) return m[1];
     }
@@ -645,10 +669,12 @@ export function parseCurrentWatchVideo() {
   let videoId = null;
   try {
     videoId = new URL(location.href).searchParams.get('v');
-  } catch (_) { /* ignore malformed URLs */ }
+  } catch (_) {
+    /* ignore malformed URLs */
+  }
 
   const heading = document.querySelector(
-    'ytd-watch-metadata #title h1 yt-formatted-string, ytd-watch-metadata h1 yt-formatted-string, ytd-watch-metadata h1.title, #above-the-fold h1 yt-formatted-string'
+    'ytd-watch-metadata #title h1 yt-formatted-string, ytd-watch-metadata h1 yt-formatted-string, ytd-watch-metadata h1.title, #above-the-fold h1 yt-formatted-string',
   );
   let title = (heading?.textContent || '').trim();
   if (!title) {
@@ -667,13 +693,13 @@ export async function resolveCurrentWatchChannelId() {
   if (direct) return direct;
 
   const ownerLink = document.querySelector(
-    '#owner a[href*="/@"], ytd-video-owner-renderer a[href*="/@"]'
+    '#owner a[href*="/@"], ytd-video-owner-renderer a[href*="/@"]',
   );
   const href = ownerLink?.getAttribute('href') || '';
   const handleMatch = href.match(/\/@([\w.-]+)/);
   if (!handleMatch) return null;
 
-  return resolveChannelId('@' + handleMatch[1]);
+  return resolveChannelId(`@${handleMatch[1]}`);
 }
 
 /**
@@ -698,10 +724,30 @@ export function parseCurrentChannelInfo() {
  */
 export function generateChannelTags() {
   const tagMap = {
-    '#Tech': ['tech', 'computer', 'software', 'hardware', 'programming', 'code', 'linux', 'developer', 'ai', 'machine learning'],
+    '#Tech': [
+      'tech',
+      'computer',
+      'software',
+      'hardware',
+      'programming',
+      'code',
+      'linux',
+      'developer',
+      'ai',
+      'machine learning',
+    ],
     '#Gaming': ['game', 'gaming', 'gamer', 'esport', 'twitch', 'playstation', 'xbox', 'nintendo'],
     '#Music': ['music', 'song', 'album', 'concert', 'producer', 'beats'],
-    '#Education': ['learn', 'tutorial', 'course', 'lecture', 'education', 'study', 'how to', 'explained'],
+    '#Education': [
+      'learn',
+      'tutorial',
+      'course',
+      'lecture',
+      'education',
+      'study',
+      'how to',
+      'explained',
+    ],
     '#Entertainment': ['entertainment', 'comedy', 'funny', 'vlog', 'reaction', 'podcast'],
     '#Science': ['science', 'physics', 'chemistry', 'biology', 'experiment', 'space'],
     '#Finance': ['invest', 'stock', 'crypto', 'finance', 'money', 'trading'],
@@ -711,7 +757,9 @@ export function generateChannelTags() {
     document.querySelector('meta[name="keywords"]')?.content || '',
     document.querySelector('#channel-tagline, #description-text')?.textContent || '',
     document.title,
-  ].join(' ').toLowerCase();
+  ]
+    .join(' ')
+    .toLowerCase();
 
   const tags = [];
   for (const [tag, kws] of Object.entries(tagMap)) {
@@ -735,16 +783,19 @@ function _parseDurationText(text) {
   const parts = text.split(':').map(Number);
   if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
   if (parts.length === 2) return parts[0] * 60 + parts[1];
-  return parseInt(parts[0]) || 0;
+  return parseInt(parts[0], 10) || 0;
 }
 
 function _parseViewText(text) {
   if (!text) return 0;
-  const clean = text.toLowerCase().replace(/[, views]/g, '').trim();
+  const clean = text
+    .toLowerCase()
+    .replace(/[, views]/g, '')
+    .trim();
   if (clean.includes('k')) return Math.round(parseFloat(clean) * 1_000);
   if (clean.includes('m')) return Math.round(parseFloat(clean) * 1_000_000);
   if (clean.includes('b')) return Math.round(parseFloat(clean) * 1_000_000_000);
-  return parseInt(clean) || 0;
+  return parseInt(clean, 10) || 0;
 }
 
 function _relativeToApproxDate(text) {
@@ -755,13 +806,18 @@ function _relativeToApproxDate(text) {
   const match = text.match(/(\d+)\s+(second|minute|hour|day|week|month|year)/i);
   if (!match) return '';
 
-  const n = parseInt(match[1]);
+  const n = parseInt(match[1], 10);
   const unit = match[2].toLowerCase();
-  const ms = {
-    second: 1_000, minute: 60_000, hour: 3_600_000,
-    day: 86_400_000, week: 7 * 86_400_000,
-    month: 30 * 86_400_000, year: 365 * 86_400_000,
-  }[unit] || 0;
+  const ms =
+    {
+      second: 1_000,
+      minute: 60_000,
+      hour: 3_600_000,
+      day: 86_400_000,
+      week: 7 * 86_400_000,
+      month: 30 * 86_400_000,
+      year: 365 * 86_400_000,
+    }[unit] || 0;
 
   return new Date(now - n * ms).toISOString();
 }
@@ -804,6 +860,7 @@ export function formatTimeAgo(dateStr) {
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days} day${days > 1 ? 's' : ''} ago`;
   if (days < 30) return `${Math.floor(days / 7)} week${Math.floor(days / 7) > 1 ? 's' : ''} ago`;
-  if (days < 365) return `${Math.floor(days / 30)} month${Math.floor(days / 30) > 1 ? 's' : ''} ago`;
+  if (days < 365)
+    return `${Math.floor(days / 30)} month${Math.floor(days / 30) > 1 ? 's' : ''} ago`;
   return `${Math.floor(days / 365)} year${Math.floor(days / 365) > 1 ? 's' : ''} ago`;
 }

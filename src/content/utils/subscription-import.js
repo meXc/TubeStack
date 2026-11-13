@@ -50,8 +50,9 @@ function _queryAll(root, selector) {
 /** True when the browser tab is on YouTube's channels page. */
 function _onChannelsPath() {
   try {
-    return typeof location !== 'undefined'
-      && location.pathname.replace(/\/+$/, '') === '/feed/channels';
+    return (
+      typeof location !== 'undefined' && location.pathname.replace(/\/+$/, '') === '/feed/channels'
+    );
   } catch (_) {
     return false;
   }
@@ -63,7 +64,9 @@ function _findChannelsContainer(root) {
 
   try {
     if (root.matches?.(CHANNELS_SCOPE)) return root;
-  } catch (_) { /* fake roots may not implement matches */ }
+  } catch (_) {
+    /* fake roots may not implement matches */
+  }
 
   const scoped = _query(root, CHANNELS_SCOPE);
   if (scoped) return scoped;
@@ -77,7 +80,9 @@ function _findChannelsContainer(root) {
   for (const selector of ['ytd-browse', 'ytd-expanded-shelf-contents-renderer']) {
     try {
       if (root.matches?.(selector)) candidates.push(root);
-    } catch (_) { /* ignore */ }
+    } catch (_) {
+      /* ignore */
+    }
     candidates.push(..._queryAll(root, selector));
   }
 
@@ -90,20 +95,20 @@ function _findChannelsContainer(root) {
 
 /** Read the display name from the channel renderer. */
 function _readName(renderer) {
-  const el = _query(renderer, '#channel-title yt-formatted-string#text')
-    || _query(renderer, 'ytd-channel-name yt-formatted-string#text')
-    || _query(renderer, 'yt-formatted-string#text')
-    || _query(renderer, '#channel-title')
-    || _query(renderer, '#text.ytd-channel-name')
-    || _query(renderer, '#channel-name');
+  const el =
+    _query(renderer, '#channel-title yt-formatted-string#text') ||
+    _query(renderer, 'ytd-channel-name yt-formatted-string#text') ||
+    _query(renderer, 'yt-formatted-string#text') ||
+    _query(renderer, '#channel-title') ||
+    _query(renderer, '#text.ytd-channel-name') ||
+    _query(renderer, '#channel-name');
   // Some renderers duplicate the name in a tooltip; collapse whitespace.
   return _text(el).replace(/\s+/g, ' ').trim();
 }
 
 /** Read the avatar URL from the channel renderer. */
 function _readAvatar(renderer) {
-  const img = _query(renderer, '#avatar img')
-    || _query(renderer, 'yt-img-shadow img');
+  const img = _query(renderer, '#avatar img') || _query(renderer, 'yt-img-shadow img');
   const src = _attr(img, 'src') || _attr(img, 'data-thumb');
   if (!src) return null;
   return src.startsWith('//') ? `https:${src}` : src;
@@ -111,10 +116,11 @@ function _readAvatar(renderer) {
 
 /** Read the optional channel description from the channel renderer. */
 function _readDescription(renderer) {
-  const el = _query(renderer, 'yt-formatted-string#description')
-    || _query(renderer, '#description yt-formatted-string')
-    || _query(renderer, '#description')
-    || _query(renderer, '#description-text');
+  const el =
+    _query(renderer, 'yt-formatted-string#description') ||
+    _query(renderer, '#description yt-formatted-string') ||
+    _query(renderer, '#description') ||
+    _query(renderer, '#description-text');
   const text = _text(el).replace(/\s+/g, ' ').trim();
   return text || null;
 }
@@ -135,7 +141,7 @@ function _readIdentity(renderer) {
 
   for (const link of links) {
     const match = _attr(link, 'href').match(/\/@([^/?#]+)/);
-    if (match) return { handle: '@' + match[1] };
+    if (match) return { handle: `@${match[1]}` };
   }
 
   return null;

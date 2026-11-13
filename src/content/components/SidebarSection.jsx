@@ -3,7 +3,7 @@
  * Shows expandable list of subscription groups.
  * Clicking a group opens the GroupFeed overlay.
  */
-import React, { useState, useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useGroups } from '../context/GroupsContext.jsx';
 import { log } from '../utils/logger.js';
 
@@ -34,10 +34,13 @@ export default function SidebarSection({ onOpenFeed, onOpenDashboard }) {
   const { groups, channelMap, loading } = useGroups();
   const [expanded, setExpanded] = useState(true);
 
-  const handleGroupClick = useCallback((group) => {
-    log.info(MOD, `Group clicked: ${group.name} (${group.id})`);
-    onOpenFeed?.(group);
-  }, [onOpenFeed]);
+  const handleGroupClick = useCallback(
+    (group) => {
+      log.info(MOD, `Group clicked: ${group.name} (${group.id})`);
+      onOpenFeed?.(group);
+    },
+    [onOpenFeed],
+  );
 
   if (loading) return null;
 
@@ -45,21 +48,24 @@ export default function SidebarSection({ onOpenFeed, onOpenDashboard }) {
 
   return (
     <div className={`ytsm-reset ytsm-sidebar-section ${expanded ? 'expanded' : ''}`}>
-      <div
+      <button
+        type="button"
         className="ytsm-sidebar-header"
+        aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
       >
         <div className="ytsm-sidebar-header-left">
-          <svg className="ytsm-sidebar-chevron" viewBox="0 0 24 24">
+          <svg className="ytsm-sidebar-chevron" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M7 10l5 5 5-5z" />
           </svg>
           <span className="ytsm-sidebar-title">TubeStack</span>
         </div>
-      </div>
+      </button>
 
       <div className="ytsm-sidebar-groups">
         {flatGroups.map((group) => (
           <button
+            type="button"
             key={group.id}
             className="ytsm-sidebar-group-item"
             data-depth={group.depth}
@@ -69,18 +75,15 @@ export default function SidebarSection({ onOpenFeed, onOpenDashboard }) {
               {group.icon || group.name.charAt(0).toUpperCase()}
             </span>
             <span className="ytsm-group-name">{group.name}</span>
-            <span className="ytsm-group-count">
-              {countGroupChannels(group, channelMap)}
-            </span>
+            <span className="ytsm-group-count">{countGroupChannels(group, channelMap)}</span>
           </button>
         ))}
 
         {/* Add Group / Open Dashboard */}
-        <button
-          className="ytsm-sidebar-add-btn"
-          onClick={() => onOpenDashboard?.()}
-        >
-          <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        <button type="button" className="ytsm-sidebar-add-btn" onClick={() => onOpenDashboard?.()}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+          </svg>
           Manage Groups
         </button>
       </div>

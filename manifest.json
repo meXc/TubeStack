@@ -9,33 +9,18 @@
       "strict_min_version": "160.0"
     }
   },
-  "permissions": [
-    "storage",
-    "activeTab"
-  ],
-  "host_permissions": [
-    "https://www.youtube.com/*",
-    "https://youtube.com/*"
-  ],
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["https://www.youtube.com/*", "https://youtube.com/*"],
   "background": {
     "service_worker": "dist/background.js",
     "type": "module",
-    "scripts": [
-      "dist/background.js"
-    ]
+    "scripts": ["dist/background.js"]
   },
   "content_scripts": [
     {
-      "matches": [
-        "https://www.youtube.com/*",
-        "https://youtube.com/*"
-      ],
-      "js": [
-        "dist/content-bundle.js"
-      ],
-      "css": [
-        "dist/content-bundle.css"
-      ],
+      "matches": ["https://www.youtube.com/*", "https://youtube.com/*"],
+      "js": ["dist/content-bundle.js"],
+      "css": ["dist/content-bundle.css"],
       "run_at": "document_idle"
     }
   ],
@@ -54,13 +39,8 @@
   },
   "web_accessible_resources": [
     {
-      "resources": [
-        "assets/*"
-      ],
-      "matches": [
-        "https://www.youtube.com/*",
-        "https://youtube.com/*"
-      ]
+      "resources": ["assets/*"],
+      "matches": ["https://www.youtube.com/*", "https://youtube.com/*"]
     }
   ]
 }

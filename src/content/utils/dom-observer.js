@@ -52,7 +52,9 @@ export function onPageChange(callback) {
 function notifyListeners() {
   const ctx = getPageContext();
   for (const cb of listeners) {
-    try { cb(ctx); } catch (err) {
+    try {
+      cb(ctx);
+    } catch (err) {
       log.error(MOD, 'Page change listener error', err);
     }
   }
@@ -62,7 +64,10 @@ function notifyListeners() {
 export function waitForElement(selector, timeout = 10000) {
   return new Promise((resolve, reject) => {
     const el = document.querySelector(selector);
-    if (el) { resolve(el); return; }
+    if (el) {
+      resolve(el);
+      return;
+    }
 
     const observer = new MutationObserver(() => {
       const target = document.querySelector(selector);

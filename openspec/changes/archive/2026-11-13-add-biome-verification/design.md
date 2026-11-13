@@ -73,6 +73,18 @@ Formatting covers `src/**` (JS, JSX, CSS), `scripts/**`, and root JS/JSON. Linti
 
 If a recommended rule flags intentional code (for example, a catch binding or an index-based React key), fix the code when safe; otherwise add the narrowest possible per-file suppression or rule override with a comment explaining why. Disabling an entire rule group is not acceptable without a documented reason.
 
+### Lint-driven code adjustments
+
+Resolving the recommended preset required a small number of non-formatting edits. Each stays within the existing UI and data flow:
+
+- Clickable `div` elements became native `<button type="button">` elements, with CSS resets so the rendered layout is unchanged.
+- Icon-only SVGs are marked `aria-hidden`, form labels are associated with their selects via `htmlFor`/`id`, and the invalid `role="text"` was removed.
+- The Dashboard backdrop keeps its mouse click-to-close behavior and gains an Escape key handler; the redundant inner `stopPropagation` was removed because clicks inside the panel already target a child element.
+- The group rename input keeps its focus-on-open behavior through a ref effect instead of the flagged `autoFocus` attribute.
+- `Popup` helper functions moved to module scope so the mount-only effect does not depend on re-created functions.
+- Module imports were sorted and unused imports removed by Biome's unsafe fixes, along with mechanical rewrites (template literals, optional chaining, `parseInt` radix).
+- Intentional patterns use narrow inline suppressions: the Dashboard backdrop and group-icon editor, the `VideoCard` card-wide click, and the static skeleton list keys. Three effects keep mount-only or channel-change dependency semantics with a documented `useExhaustiveDependencies` suppression instead of adding unstable dependencies.
+
 ### One verify command
 
 Scripts:

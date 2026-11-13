@@ -4,19 +4,19 @@
  * Mounts React components into YouTube's DOM (guide panel, masthead, video/channel pages).
  * A single GroupsProvider context wraps a controller that manages injection points.
  */
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { GroupsProvider, useGroups } from './context/GroupsContext.jsx';
-import SidebarSection from './components/SidebarSection.jsx';
-import GroupFeed from './components/GroupFeed.jsx';
-import Dashboard from './components/Dashboard.jsx';
-import MastheadButton from './components/MastheadButton.jsx';
 import ChannelPageButton from './components/ChannelPageButton.jsx';
+import Dashboard from './components/Dashboard.jsx';
+import GroupFeed from './components/GroupFeed.jsx';
+import MastheadButton from './components/MastheadButton.jsx';
+import SidebarSection from './components/SidebarSection.jsx';
+import SubscriptionsFilter from './components/SubscriptionsFilter.jsx';
 import VideoPageButton from './components/VideoPageButton.jsx';
 import WatchPageObserver from './components/WatchPageObserver.jsx';
-import SubscriptionsFilter from './components/SubscriptionsFilter.jsx';
-import { init as initDOMObserver, onPageChange, watchElement, getPageContext } from './utils/dom-observer.js';
+import { GroupsProvider, useGroups } from './context/GroupsContext.jsx';
+import { getPageContext, init as initDOMObserver, onPageChange } from './utils/dom-observer.js';
 import { log } from './utils/logger.js';
 
 // Import CSS so Vite bundles it
@@ -42,7 +42,7 @@ function AppController() {
 
   // Listen for messages from popup
   useEffect(() => {
-    function handleMessage(msg, sender, sendResponse) {
+    function handleMessage(msg, _sender, sendResponse) {
       if (msg.type === 'OPEN_DASHBOARD') {
         setShowDashboard(true);
         sendResponse?.({ ok: true });
@@ -56,7 +56,11 @@ function AppController() {
 
     try {
       chrome.runtime.onMessage.addListener(handleMessage);
-      return () => { try { chrome.runtime.onMessage.removeListener(handleMessage); } catch (_) {} };
+      return () => {
+        try {
+          chrome.runtime.onMessage.removeListener(handleMessage);
+        } catch (_) {}
+      };
     } catch (_) {}
   }, []);
 
@@ -87,14 +91,10 @@ function AppController() {
       <MastheadInjector onOpenDashboard={() => setShowDashboard(true)} />
 
       {/* Channel page button */}
-      {pageContext.pageType === 'channel' && (
-        <ChannelPageInjector key={pageContext.url} />
-      )}
+      {pageContext.pageType === 'channel' && <ChannelPageInjector key={pageContext.url} />}
 
       {/* Video page button */}
-      {pageContext.pageType === 'watch' && (
-        <VideoPageInjector key={pageContext.videoId} />
-      )}
+      {pageContext.pageType === 'watch' && <VideoPageInjector key={pageContext.videoId} />}
 
       {/* Watch history observer — one observation per video page view */}
       {pageContext.pageType === 'watch' && (
@@ -102,9 +102,7 @@ function AppController() {
       )}
 
       {/* Subscriptions filter */}
-      {pageContext.pageType === 'subscriptions' && (
-        <SubscriptionsInjector />
-      )}
+      {pageContext.pageType === 'subscriptions' && <SubscriptionsInjector />}
 
       {/* Group Feed overlay */}
       {feedGroup && (
@@ -116,9 +114,7 @@ function AppController() {
       )}
 
       {/* Dashboard overlay */}
-      {showDashboard && (
-        <Dashboard onClose={() => setShowDashboard(false)} />
-      )}
+      {showDashboard && <Dashboard onClose={() => setShowDashboard(false)} />}
     </>
   );
 }
@@ -134,23 +130,24 @@ function SidebarInjector({ onOpenFeed, onOpenDashboard }) {
 
     let cancelled = false;
     let retryTimer;
-    let cleanupWatch;
 
     function getInsertionPoint(guideEl) {
       const position = settings.sidebarPosition || 'bottom';
-      const sections = guideEl.querySelectorAll('ytd-guide-renderer > #sections > ytd-guide-section-renderer');
-      
+      const sections = guideEl.querySelectorAll(
+        'ytd-guide-renderer > #sections > ytd-guide-section-renderer',
+      );
+
       if (!sections || sections.length === 0) return null;
-      
+
       // Map position to section index
       // Section 0: Home/Shorts, 1: Subscriptions, 2: You, 3: Explore, 4: More from YT, 5: Report
       const posMap = {
-        'after-home': 1,          // After section 0 → before section 1
+        'after-home': 1, // After section 0 → before section 1
         'after-subscriptions': 2, // After section 1 → before section 2
-        'after-you': 3,           // After section 2 → before section 3
-        'before-explore': 3,      // Same as after-you
-        'after-explore': 4,       // After section 3 → before section 4
-        'bottom': null,           // Before footer
+        'after-you': 3, // After section 2 → before section 3
+        'before-explore': 3, // Same as after-you
+        'after-explore': 4, // After section 3 → before section 4
+        bottom: null, // Before footer
       };
 
       const targetIndex = posMap[position];
@@ -162,16 +159,21 @@ function SidebarInjector({ onOpenFeed, onOpenDashboard }) {
 
     function tryInject() {
       // Find the currently ACTIVE guide panel
-      const guides = Array.from(document.querySelectorAll('ytd-guide-renderer #guide-inner-content, tp-yt-app-drawer #guide-inner-content, #guide-content #guide-inner-content'));
-      const activeGuide = guides.find(el => {
+      const guides = Array.from(
+        document.querySelectorAll(
+          'ytd-guide-renderer #guide-inner-content, tp-yt-app-drawer #guide-inner-content, #guide-content #guide-inner-content',
+        ),
+      );
+      const activeGuide = guides.find((el) => {
         const rect = el.getBoundingClientRect();
         return rect.width > 0 && rect.height > 0;
       });
 
       if (!activeGuide) return false;
 
-      const sectionsContainer = activeGuide.querySelector('ytd-guide-renderer > #sections')
-        || activeGuide.querySelector('#sections');
+      const sectionsContainer =
+        activeGuide.querySelector('ytd-guide-renderer > #sections') ||
+        activeGuide.querySelector('#sections');
       const insertBefore = getInsertionPoint(activeGuide);
 
       function placeElement(el) {
@@ -205,9 +207,9 @@ function SidebarInjector({ onOpenFeed, onOpenDashboard }) {
       placeElement(el);
 
       if (!cancelled) {
-        setContainer(prev => (prev === el ? prev : el));
+        setContainer((prev) => (prev === el ? prev : el));
       }
-      
+
       if (isNew) {
         log.info(MOD, `Sidebar injected at position: ${settings.sidebarPosition || 'bottom'}`);
       }
@@ -232,7 +234,7 @@ function SidebarInjector({ onOpenFeed, onOpenDashboard }) {
 
   return ReactDOM.createPortal(
     <SidebarSection onOpenFeed={onOpenFeed} onOpenDashboard={onOpenDashboard} />,
-    container
+    container,
   );
 }
 
@@ -244,9 +246,10 @@ function MastheadInjector({ onOpenDashboard }) {
     let retryTimer;
 
     function tryInject() {
-      const mastheadEnd = document.querySelector('ytd-masthead #end #buttons')
-        || document.querySelector('ytd-masthead #end');
-      
+      const mastheadEnd =
+        document.querySelector('ytd-masthead #end #buttons') ||
+        document.querySelector('ytd-masthead #end');
+
       if (!mastheadEnd) return false;
 
       if (mastheadEnd.querySelector('#ytsm-masthead-root')) {
@@ -270,7 +273,7 @@ function MastheadInjector({ onOpenDashboard }) {
 
       mastheadEnd.insertBefore(el, mastheadEnd.firstChild);
       if (!cancelled) setContainer(el);
-      
+
       if (isNew) log.info(MOD, 'Masthead container injected');
       return true;
     }
@@ -291,10 +294,7 @@ function MastheadInjector({ onOpenDashboard }) {
 
   if (!container) return null;
 
-  return ReactDOM.createPortal(
-    <MastheadButton onClick={onOpenDashboard} />,
-    container
-  );
+  return ReactDOM.createPortal(<MastheadButton onClick={onOpenDashboard} />, container);
 }
 
 function ChannelPageInjector() {
@@ -334,12 +334,12 @@ function ChannelPageInjector() {
       // Create a wrapper div that matches YouTube's flex action structure
       const wrapper = document.createElement('div');
       wrapper.className = 'ytFlexibleActionsViewModelAction';
-      
+
       const el = document.createElement('div');
       el.id = 'ytsm-channel-btn-root';
       el.style.display = 'inline-flex';
       el.style.alignItems = 'center';
-      
+
       wrapper.appendChild(el);
       target.appendChild(wrapper);
       if (!cancelled) setContainer(el);
@@ -429,12 +429,16 @@ function VideoPageInjector() {
 function SubscriptionsInjector() {
   const [container, setContainer] = useState(null);
 
+  // Inject once on mount; the cleanup removes the container created by this effect.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only injection keeps a single container for the component's lifetime
   useEffect(() => {
     let cancelled = false;
     let retryTimer;
 
     function tryInject() {
-      const target = document.querySelector('ytd-browse[page-subtype="subscriptions"] #header, ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer');
+      const target = document.querySelector(
+        'ytd-browse[page-subtype="subscriptions"] #header, ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer',
+      );
       if (target && !document.querySelector('#ytsm-sub-filter-root')) {
         const el = document.createElement('div');
         el.id = 'ytsm-sub-filter-root';
@@ -492,7 +496,7 @@ function bootstrap() {
       <div style={{ pointerEvents: 'auto' }}>
         <AppController />
       </div>
-    </GroupsProvider>
+    </GroupsProvider>,
   );
 
   log.info(MOD, 'React tree mounted');

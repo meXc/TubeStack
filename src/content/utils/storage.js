@@ -31,7 +31,10 @@ function send(type, payload = {}) {
         try {
           if (chrome.runtime.lastError) {
             const msg = chrome.runtime.lastError.message || '';
-            if (msg.includes('Extension context invalidated') || msg.includes('message port closed')) {
+            if (
+              msg.includes('Extension context invalidated') ||
+              msg.includes('message port closed')
+            ) {
               resolve(INVALIDATED);
               return;
             }
@@ -54,25 +57,41 @@ function send(type, payload = {}) {
 /** Direct chrome.storage.local access (works even when service worker is asleep) */
 function localGet(keys) {
   return new Promise((resolve) => {
-    if (!isContextAlive()) { resolve({}); return; }
+    if (!isContextAlive()) {
+      resolve({});
+      return;
+    }
     try {
       chrome.storage.local.get(keys, (result) => {
-        if (chrome.runtime.lastError) { resolve({}); return; }
+        if (chrome.runtime.lastError) {
+          resolve({});
+          return;
+        }
         resolve(result || {});
       });
-    } catch (_) { resolve({}); }
+    } catch (_) {
+      resolve({});
+    }
   });
 }
 
 function localSet(data) {
   return new Promise((resolve) => {
-    if (!isContextAlive()) { resolve(false); return; }
+    if (!isContextAlive()) {
+      resolve(false);
+      return;
+    }
     try {
       chrome.storage.local.set(data, () => {
-        if (chrome.runtime.lastError) { resolve(false); return; }
+        if (chrome.runtime.lastError) {
+          resolve(false);
+          return;
+        }
         resolve(true);
       });
-    } catch (_) { resolve(false); }
+    } catch (_) {
+      resolve(false);
+    }
   });
 }
 

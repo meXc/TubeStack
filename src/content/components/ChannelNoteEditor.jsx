@@ -5,7 +5,7 @@
  * blur or Enter, so storage is not written on every keystroke. Escape restores
  * the last stored value without saving.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGroups } from '../context/GroupsContext.jsx';
 
 export default function ChannelNoteEditor({ channelId, note }) {
@@ -15,6 +15,8 @@ export default function ChannelNoteEditor({ channelId, note }) {
   const committedRef = useRef(storedNote);
   const skipCommitRef = useRef(false);
 
+  // Reset the draft when switching channels even if the note text is identical.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: channelId is not read in the effect but must reset the draft on channel change
   useEffect(() => {
     setDraft(storedNote);
     committedRef.current = storedNote;

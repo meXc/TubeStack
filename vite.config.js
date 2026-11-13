@@ -1,6 +1,6 @@
-import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
-import { resolve } from 'path';
+import { defineConfig } from 'vite';
 
 // Configures multi-build outputs for extension components (popup, background, content script)
 const isPopupBuild = process.env.BUILD_TARGET === 'popup';
@@ -56,7 +56,7 @@ function getConfig() {
         output: {
           entryFileNames: 'content-bundle.js',
           assetFileNames: (assetInfo) => {
-            if (assetInfo.name && assetInfo.name.endsWith('.css')) {
+            if (assetInfo.name?.endsWith('.css')) {
               return 'content-bundle.css';
             }
             return 'assets/[name]-[hash][extname]';

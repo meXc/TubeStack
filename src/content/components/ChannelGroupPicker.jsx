@@ -3,7 +3,7 @@
  * Lets the user add/remove one stored channel from groups without leaving
  * the Dashboard.
  */
-import React, { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export default function ChannelGroupPicker({ channelId, entry, groups, onToggleGroup }) {
   const [showMenu, setShowMenu] = useState(false);
@@ -31,11 +31,13 @@ export default function ChannelGroupPicker({ channelId, entry, groups, onToggleG
         onClick={() => setShowMenu(!showMenu)}
         title="Assign groups"
       >
-        <svg viewBox="0 0 24 24" width="16" height="16">
-          <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"/>
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z" />
         </svg>
         {groupCount > 0 ? `${groupCount} Group${groupCount > 1 ? 's' : ''}` : 'Add to Group'}
-        <svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 10l5 5 5-5z"/></svg>
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+          <path d="M7 10l5 5 5-5z" />
+        </svg>
       </button>
 
       {showMenu && (
@@ -45,17 +47,18 @@ export default function ChannelGroupPicker({ channelId, entry, groups, onToggleG
               No groups yet. Create one in the Groups tab.
             </div>
           )}
-          {groups.map(group => {
+          {groups.map((group) => {
             const isIn = memberGroups.includes(group.id);
             return (
-              <div
+              <button
+                type="button"
                 key={group.id}
                 className="ytsm-dropdown-item"
                 onClick={() => onToggleGroup?.(channelId, group.id)}
               >
                 <div className={`ytsm-mini-checkbox ${isIn ? 'checked' : ''}`}></div>
                 <span className="ytsm-dropdown-label">{group.name}</span>
-              </div>
+              </button>
             );
           })}
         </div>

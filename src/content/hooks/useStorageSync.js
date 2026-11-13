@@ -1,15 +1,15 @@
 /**
  * useStorageSync — Custom hook that syncs React state with chrome.storage.
  * Fetches all data once at startup, then listens to chrome.storage.onChanged.
- * 
+ *
  * Hooks into custom events to persist data across DOM contexts.
  * Data: groups (array), channelMap (object), settings (object), watchedVideos (Set).
  */
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { StorageAPI } from '../utils/storage.js';
-import { fetchChannelDetailsBatch } from '../utils/youtube-api.js';
-import { collectSubscribedChannels, mergeImportedChannels } from '../utils/subscription-import.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { log } from '../utils/logger.js';
+import { StorageAPI } from '../utils/storage.js';
+import { collectSubscribedChannels, mergeImportedChannels } from '../utils/subscription-import.js';
+import { fetchChannelDetailsBatch } from '../utils/youtube-api.js';
 
 const MOD = 'useStorageSync';
 
@@ -20,7 +20,7 @@ export function useStorageSync() {
   const [watchedVideos, setWatchedVideos] = useState({});
   const [loading, setLoading] = useState(true);
   const [enrichmentStatus, setEnrichmentStatus] = useState(null); // null | 'running' | { done: N, total: N }
-  
+
   // Keep a ref to the latest channelMap so we never use stale closures
   const channelMapRef = useRef({});
   const loadedRef = useRef(false);
@@ -34,15 +34,15 @@ export function useStorageSync() {
   // Initial load
   useEffect(() => {
     let cancelled = false;
-    
+
     async function load() {
       log.info(MOD, 'Loading initial data from storage...');
-      
+
       // Use direct storage access for reliability
       const data = await StorageAPI.localGet(['groups', 'channelMap', 'settings', 'watchedVideos']);
-      
+
       if (cancelled) return;
-      
+
       const loadedGroups = data.groups || [];
       const loadedChannelMap = data.channelMap || {};
       const loadedSettings = data.settings || {};
@@ -55,7 +55,7 @@ export function useStorageSync() {
       setWatchedVideos(loadedWatched);
       setLoading(false);
       loadedRef.current = true;
-      
+
       log.info(MOD, 'Initial data loaded', {
         groups: loadedGroups.length,
         channels: Object.keys(loadedChannelMap).length,
@@ -63,7 +63,9 @@ export function useStorageSync() {
     }
 
     load();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Listen for storage changes
@@ -72,7 +74,7 @@ export function useStorageSync() {
 
     function handleChanges(changes, area) {
       if (area !== 'local') return;
-      
+
       if (changes.groups) {
         setGroups(changes.groups.newValue || []);
         log.debug(MOD, 'Groups updated from storage');
@@ -95,7 +97,9 @@ export function useStorageSync() {
     try {
       chrome.storage.onChanged.addListener(handleChanges);
       return () => {
-        try { chrome.storage.onChanged.removeListener(handleChanges); } catch (_) {}
+        try {
+          chrome.storage.onChanged.removeListener(handleChanges);
+        } catch (_) {}
       };
     } catch (_) {
       log.warn(MOD, 'Cannot listen to storage changes — context may be invalidated');
@@ -111,7 +115,7 @@ export function useStorageSync() {
   /**
    * ATOMIC updateChannelMap — merges changes into the CURRENT storage state.
    * Never uses stale React state. Does: read from storage → merge → write back.
-   * 
+   *
    * @param {Object} changes - Object with channelId keys to add/update.
    *   Example: { 'UCxxx': { name: 'Foo', groups: ['g1'] } }
    * @param {string[]} [removeIds] - Optional array of channel IDs to remove.
@@ -125,17 +129,17 @@ export function useStorageSync() {
     // Read FRESH data from storage to avoid any stale state issues
     const stored = await StorageAPI.localGet(['channelMap']);
     const current = stored.channelMap || {};
-    
+
     // Merge changes
     const merged = { ...current };
-    
+
     // If `changes` is a plain partial update object
     if (changes && typeof changes === 'object') {
       for (const [chId, entry] of Object.entries(changes)) {
         merged[chId] = { ...merged[chId], ...entry };
       }
     }
-    
+
     // Remove any specified IDs
     for (const id of removeIds) {
       delete merged[id];
@@ -143,11 +147,11 @@ export function useStorageSync() {
 
     // Write back
     await StorageAPI.localSet({ channelMap: merged });
-    
+
     // Update React state
     setChannelMap(merged);
     channelMapRef.current = merged;
-    
+
     log.debug(MOD, `ChannelMap atomically updated (${Object.keys(merged).length} channels total)`);
   }, []);
 
@@ -233,49 +237,55 @@ export function useStorageSync() {
     setChannelMap(merged);
     channelMapRef.current = merged;
 
-    log.info(MOD, `Subscription import: ${channels.length} found, ${added} added, ${updated} updated, ${skipped} skipped`);
+    log.info(
+      MOD,
+      `Subscription import: ${channels.length} found, ${added} added, ${updated} updated, ${skipped} skipped`,
+    );
     return { found: channels.length, added, updated, skipped };
   }, []);
 
   const updateSettings = useCallback(async (newSettings) => {
-    setSettings(prev => ({ ...prev, ...newSettings }));
+    setSettings((prev) => ({ ...prev, ...newSettings }));
     const stored = await StorageAPI.localGet(['settings']);
     const merged = { ...(stored.settings || {}), ...newSettings };
     await StorageAPI.localSet({ settings: merged });
   }, []);
 
-  const toggleWatched = useCallback(async (video) => {
-    // Accept either the full video object or a bare video ID.
-    const videoId = typeof video === 'string' ? video : video?.videoId;
-    if (!videoId) return;
+  const toggleWatched = useCallback(
+    async (video) => {
+      // Accept either the full video object or a bare video ID.
+      const videoId = typeof video === 'string' ? video : video?.videoId;
+      if (!videoId) return;
 
-    // Atomic toggle in storage — read fresh so a concurrent mark is preserved.
-    const stored = await StorageAPI.localGet(['watchedVideos']);
-    const watched = stored.watchedVideos || {};
-    const isAdding = !watched[videoId];
-    const next = { ...watched };
-    let markedAt = null;
+      // Atomic toggle in storage — read fresh so a concurrent mark is preserved.
+      const stored = await StorageAPI.localGet(['watchedVideos']);
+      const watched = stored.watchedVideos || {};
+      const isAdding = !watched[videoId];
+      const next = { ...watched };
+      let markedAt = null;
 
-    if (isAdding) {
-      markedAt = Date.now();
-      next[videoId] = markedAt;
-    } else {
-      delete next[videoId];
-    }
+      if (isAdding) {
+        markedAt = Date.now();
+        next[videoId] = markedAt;
+      } else {
+        delete next[videoId];
+      }
 
-    setWatchedVideos(next);
-    await StorageAPI.localSet({ watchedVideos: next });
+      setWatchedVideos(next);
+      await StorageAPI.localSet({ watchedVideos: next });
 
-    // Only adding a mark counts as a watch event; removing it leaves history
-    // untouched. Videos without a usable channel ID still toggle normally.
-    if (isAdding && typeof video === 'object' && video?.channelId) {
-      await recordWatchEvent(video.channelId, {
-        videoId,
-        title: video.title || '',
-        watchedAt: markedAt,
-      });
-    }
-  }, [recordWatchEvent]);
+      // Only adding a mark counts as a watch event; removing it leaves history
+      // untouched. Videos without a usable channel ID still toggle normally.
+      if (isAdding && typeof video === 'object' && video?.channelId) {
+        await recordWatchEvent(video.channelId, {
+          videoId,
+          title: video.title || '',
+          watchedAt: markedAt,
+        });
+      }
+    },
+    [recordWatchEvent],
+  );
 
   /**
    * Enrich channels that are missing names or avatars.
@@ -289,14 +299,16 @@ export function useStorageSync() {
     try {
       const stored = await StorageAPI.localGet(['channelMap']);
       const current = stored.channelMap || {};
-      
+
       // Find channels needing enrichment
-      const needsEnrich = Object.entries(current).filter(([id, entry]) => {
-        if (force) return !entry.avatar; // Force: re-fetch all missing avatars
-        // Auto: only fetch if name equals ID or no avatar
-        const nameIsId = !entry.name || entry.name === id || entry.name.startsWith('UC');
-        return nameIsId || !entry.avatar;
-      }).map(([id]) => id);
+      const needsEnrich = Object.entries(current)
+        .filter(([id, entry]) => {
+          if (force) return !entry.avatar; // Force: re-fetch all missing avatars
+          // Auto: only fetch if name equals ID or no avatar
+          const nameIsId = !entry.name || entry.name === id || entry.name.startsWith('UC');
+          return nameIsId || !entry.avatar;
+        })
+        .map(([id]) => id);
 
       if (needsEnrich.length === 0) {
         log.info(MOD, 'All channels already enriched');
@@ -317,7 +329,12 @@ export function useStorageSync() {
         const freshMap = freshStored.channelMap || {};
         for (const [chId, details] of results) {
           if (freshMap[chId]) {
-            if (details.name && (!freshMap[chId].name || freshMap[chId].name === chId || freshMap[chId].name.startsWith('UC'))) {
+            if (
+              details.name &&
+              (!freshMap[chId].name ||
+                freshMap[chId].name === chId ||
+                freshMap[chId].name.startsWith('UC'))
+            ) {
               freshMap[chId].name = details.name;
             }
             if (details.avatar) {
@@ -350,9 +367,18 @@ export function useStorageSync() {
   }, [loading, enrichChannels]);
 
   return {
-    groups, channelMap, settings, watchedVideos, loading,
-    enrichmentStatus, enrichChannels, importSubscribedChannels,
-    updateGroups, updateChannelMap, updateSettings, toggleWatched,
+    groups,
+    channelMap,
+    settings,
+    watchedVideos,
+    loading,
+    enrichmentStatus,
+    enrichChannels,
+    importSubscribedChannels,
+    updateGroups,
+    updateChannelMap,
+    updateSettings,
+    toggleWatched,
     recordWatchEvent,
   };
 }

@@ -100,3 +100,15 @@ Firefox runs Manifest V3 background code as an event page declared by `backgroun
 4. TubeStack loads immediately.
 
 Firefox removes temporary add-ons when the browser restarts, so repeat these steps after each restart.
+
+#### Code quality
+
+The project uses [Biome](https://biomejs.dev/) for formatting and linting. Run these commands from the project root:
+
+- `npm run lint` — check JavaScript, JSX, and JSON for lint diagnostics.
+- `npm run format` — rewrite in-scope files with the configured formatting.
+- `npm run format:check` — verify formatting without writing changes.
+- `npm run verify` — check formatting and linting in a single pass.
+
+`npm run verify` should pass before committing.
+
