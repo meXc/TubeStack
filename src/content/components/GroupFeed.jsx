@@ -18,6 +18,10 @@ const MOD = 'GroupFeed';
 
 export default function GroupFeed({ group, onClose, onSwitchGroup }) {
   const { groups, channelMap, watchedVideos, toggleWatched, settings } = useGroups();
+  // Resolve the open group from live context so renames and note edits made
+  // elsewhere appear without reopening the feed. Fall back to the snapshot
+  // when the group no longer exists (deleted while the feed is open).
+  const resolvedGroup = findGroupById(groups, group.id) || group;
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -146,7 +150,7 @@ export default function GroupFeed({ group, onClose, onSwitchGroup }) {
               onClick={() => setShowDropdown(!showDropdown)}
             >
               <span className="ytsm-feed-group-name-text" style={{ minWidth: 'max-content' }}>
-                {group.name}
+                {resolvedGroup.name}
               </span>
               <svg
                 className="ytsm-feed-group-chevron"
@@ -197,12 +201,19 @@ export default function GroupFeed({ group, onClose, onSwitchGroup }) {
           </div>
         </div>
 
+        {/* Group note */}
+        {resolvedGroup.note && (
+          <div className="ytsm-feed-group-note" title={resolvedGroup.note}>
+            {resolvedGroup.note}
+          </div>
+        )}
+
         {/* Video count badge */}
         {!loading && !error && (
           <div
             style={{ padding: '0 24px 16px', fontSize: 14, color: 'var(--ytsm-text-secondary)' }}
           >
-            {videos.length} videos from {getGroupChannelIds(group).length} channels
+            {videos.length} videos from {getGroupChannelIds(resolvedGroup).length} channels
           </div>
         )}
 
@@ -241,6 +252,18 @@ export default function GroupFeed({ group, onClose, onSwitchGroup }) {
       </div>
     </div>
   );
+}
+
+/** Recursively find a group by ID, including groups nested in `children`. */
+function findGroupById(groups, id) {
+  for (const g of groups) {
+    if (g.id === id) return g;
+    if (g.children?.length > 0) {
+      const nested = findGroupById(g.children, id);
+      if (nested) return nested;
+    }
+  }
+  return null;
 }
 
 function flattenGroupsForSwitcher(groups, depth = 0) {

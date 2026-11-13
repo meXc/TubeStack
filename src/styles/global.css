@@ -570,6 +570,28 @@ html:not([dark]) {
   color: var(--ytsm-text-disabled);
 }
 
+.ytsm-group-note {
+  width: 100%;
+  height: 26px;
+  margin-top: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--ytsm-border-subtle);
+  border-radius: var(--ytsm-radius-xs);
+  background: var(--ytsm-bg-tertiary);
+  color: var(--ytsm-text-primary);
+  font-size: 12px;
+  outline: none;
+  transition: border-color var(--ytsm-transition);
+}
+
+.ytsm-group-note::placeholder {
+  color: var(--ytsm-text-disabled);
+}
+
+.ytsm-group-note:focus {
+  border-color: var(--ytsm-primary);
+}
+
 .ytsm-group-row-actions {
   display: flex;
   gap: 4px;
@@ -1184,6 +1206,16 @@ html:not([dark]) {
   margin-bottom: 20px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--ytsm-border-subtle);
+}
+
+.ytsm-feed-group-note {
+  padding: 0 24px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ytsm-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ytsm-feed-close-btn {

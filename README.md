@@ -38,7 +38,7 @@ Easily backup your categorized groups and channels, or import your backups acros
 </p>
 
 ### 5. Advanced Group Management
-Create, edit, and organize multiple groups directly from the dashboard to curate your viewing habits exactly how you want.
+Create, edit, and organize multiple groups directly from the dashboard to curate your viewing habits exactly how you want. Add a personal note to any group to remember what it curates, and the note appears in the group's feed header.
 
 <p align="center">
   <img src="assets/screenshots/dashboard_groups.png" alt="Dashboard Groups" />

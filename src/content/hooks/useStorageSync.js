@@ -113,6 +113,52 @@ export function useStorageSync() {
   }, []);
 
   /**
+   * ATOMIC updateGroup — merges partial changes into one group record.
+   * Reads fresh `groups` from storage, recurses through nested `children`,
+   * writes once, and updates React state. Used for fields such as `note`
+   * where a full-array write from React state could drop concurrent edits.
+   *
+   * @param {string} groupId - ID of the group to update.
+   * @param {Object} changes - Partial group fields to merge.
+   * @returns {Promise<boolean>} True when the group was found and written.
+   */
+  const updateGroup = useCallback(async (groupId, changes) => {
+    if (!loadedRef.current) {
+      log.warn(MOD, 'Refusing to update group — data not loaded yet');
+      return false;
+    }
+    if (!groupId || !changes || typeof changes !== 'object') return false;
+
+    // Read FRESH data from storage so concurrent group edits are preserved.
+    const stored = await StorageAPI.localGet(['groups']);
+    const current = stored.groups || [];
+
+    let found = false;
+    const mergeGroup = (list) =>
+      list.map((g) => {
+        if (g.id === groupId) {
+          found = true;
+          return { ...g, ...changes };
+        }
+        if (g.children?.length > 0) {
+          return { ...g, children: mergeGroup(g.children) };
+        }
+        return g;
+      });
+
+    const merged = mergeGroup(current);
+    if (!found) {
+      log.warn(MOD, `Cannot update group ${groupId} — not found`);
+      return false;
+    }
+
+    await StorageAPI.localSet({ groups: merged });
+    setGroups(merged);
+    log.debug(MOD, `Group ${groupId} atomically updated`);
+    return true;
+  }, []);
+
+  /**
    * ATOMIC updateChannelMap — merges changes into the CURRENT storage state.
    * Never uses stale React state. Does: read from storage → merge → write back.
    *
@@ -376,6 +422,7 @@ export function useStorageSync() {
     enrichChannels,
     importSubscribedChannels,
     updateGroups,
+    updateGroup,
     updateChannelMap,
     updateSettings,
     toggleWatched,

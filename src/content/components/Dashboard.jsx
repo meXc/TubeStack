@@ -9,6 +9,7 @@ import { StorageAPI } from '../utils/storage.js';
 import ChannelGroupPicker from './ChannelGroupPicker.jsx';
 import ChannelNoteEditor from './ChannelNoteEditor.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
+import GroupNoteEditor from './GroupNoteEditor.jsx';
 
 const MOD = 'Dashboard';
 
@@ -721,6 +722,7 @@ function GroupRow({
           <>
             <div className="ytsm-group-row-name">{group.name}</div>
             <div className="ytsm-group-row-meta">{channelCount} channels</div>
+            <GroupNoteEditor groupId={group.id} note={group.note} />
           </>
         )}
       </div>
