@@ -635,6 +635,48 @@ export function parseCurrentVideoChannelId() {
 }
 
 /**
+ * Parse the current watch page's video identity.
+ *
+ * Reads the video ID from the URL and the title from the watch metadata
+ * heading, falling back to the page title. Returns `{ videoId, title }`;
+ * either value may be empty when the page has not finished rendering.
+ */
+export function parseCurrentWatchVideo() {
+  let videoId = null;
+  try {
+    videoId = new URL(location.href).searchParams.get('v');
+  } catch (_) { /* ignore malformed URLs */ }
+
+  const heading = document.querySelector(
+    'ytd-watch-metadata #title h1 yt-formatted-string, ytd-watch-metadata h1 yt-formatted-string, ytd-watch-metadata h1.title, #above-the-fold h1 yt-formatted-string'
+  );
+  let title = (heading?.textContent || '').trim();
+  if (!title) {
+    title = (document.title || '').replace(/\s*-\s*YouTube\s*$/, '').trim();
+  }
+
+  return { videoId, title };
+}
+
+/**
+ * Resolve the current watch page's channel ID. Uses the shared channel parser
+ * first, then falls back to resolving a handle exposed by the owner link.
+ */
+export async function resolveCurrentWatchChannelId() {
+  const direct = parseCurrentVideoChannelId();
+  if (direct) return direct;
+
+  const ownerLink = document.querySelector(
+    '#owner a[href*="/@"], ytd-video-owner-renderer a[href*="/@"]'
+  );
+  const href = ownerLink?.getAttribute('href') || '';
+  const handleMatch = href.match(/\/@([\w.-]+)/);
+  if (!handleMatch) return null;
+
+  return resolveChannelId('@' + handleMatch[1]);
+}
+
+/**
  * Parse channel handle from the current channel page URL.
  */
 export function parseCurrentChannelInfo() {

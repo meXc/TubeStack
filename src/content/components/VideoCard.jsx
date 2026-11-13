@@ -34,7 +34,7 @@ export default function VideoCard({ video, watched, onToggleWatched }) {
         {onToggleWatched && (
           <button
             className={`ytsm-video-watched-btn ${watched ? 'watched' : ''}`}
-            onClick={(e) => { e.stopPropagation(); onToggleWatched(video.videoId); }}
+            onClick={(e) => { e.stopPropagation(); onToggleWatched(video); }}
             title={watched ? 'Mark as unwatched' : 'Mark as watched'}
           >
             <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>

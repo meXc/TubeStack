@@ -152,6 +152,66 @@ export function useStorageSync() {
   }, []);
 
   /**
+   * ATOMIC watch-event recording — reads fresh `channelMap` from storage,
+   * merges only the channel's `firstWatched`/`lastWatched` fields, writes once,
+   * and updates React state.
+   *
+   * The event is skipped when the channel is not already stored; observing a
+   * watch page must never create channel entries.
+   *
+   * @param {string} channelId - Stored channel ID.
+   * @param {{videoId: string, title?: string, watchedAt?: number}} video
+   * @returns {Promise<boolean>} True when the channel map was written.
+   */
+  const recordWatchEvent = useCallback(async (channelId, video) => {
+    if (!loadedRef.current) {
+      log.warn(MOD, 'Refusing to record watch event — data not loaded yet');
+      return false;
+    }
+    if (!channelId || !video?.videoId) return false;
+
+    const watchedAt = Number.isFinite(video.watchedAt) ? video.watchedAt : Date.now();
+    const event = {
+      videoId: video.videoId,
+      title: video.title || '',
+      watchedAt,
+    };
+
+    // Read FRESH data from storage so concurrent channel edits are preserved.
+    const stored = await StorageAPI.localGet(['channelMap']);
+    const current = stored.channelMap || {};
+    const entry = current[channelId];
+    if (!entry) {
+      log.debug(MOD, `Skipping watch event for unstored channel ${channelId}`);
+      return false;
+    }
+
+    const nextEntry = { ...entry };
+    const first = entry.firstWatched;
+    const last = entry.lastWatched;
+
+    if (!first || watchedAt < (first.watchedAt || 0)) {
+      nextEntry.firstWatched = event;
+    }
+    if (!last || watchedAt >= (last.watchedAt || 0)) {
+      nextEntry.lastWatched = event;
+    }
+
+    // Nothing changed (an older event arrived) — avoid an unnecessary write.
+    if (nextEntry.firstWatched === first && nextEntry.lastWatched === last) {
+      return false;
+    }
+
+    const merged = { ...current, [channelId]: nextEntry };
+    await StorageAPI.localSet({ channelMap: merged });
+    setChannelMap(merged);
+    channelMapRef.current = merged;
+
+    log.debug(MOD, `Recorded watch event for ${channelId}: ${event.videoId}`);
+    return true;
+  }, []);
+
+  /**
    * Import the subscription channels rendered on the current `/feed/channels`
    * page into the channel map. Reads fresh storage, merges non-destructively,
    * writes once, and updates React state.
@@ -184,20 +244,38 @@ export function useStorageSync() {
     await StorageAPI.localSet({ settings: merged });
   }, []);
 
-  const toggleWatched = useCallback(async (videoId) => {
-    setWatchedVideos(prev => {
-      const next = { ...prev };
-      if (next[videoId]) delete next[videoId];
-      else next[videoId] = Date.now();
-      return next;
-    });
-    // Atomic toggle in storage
+  const toggleWatched = useCallback(async (video) => {
+    // Accept either the full video object or a bare video ID.
+    const videoId = typeof video === 'string' ? video : video?.videoId;
+    if (!videoId) return;
+
+    // Atomic toggle in storage — read fresh so a concurrent mark is preserved.
     const stored = await StorageAPI.localGet(['watchedVideos']);
     const watched = stored.watchedVideos || {};
-    if (watched[videoId]) delete watched[videoId];
-    else watched[videoId] = Date.now();
-    await StorageAPI.localSet({ watchedVideos: watched });
-  }, []);
+    const isAdding = !watched[videoId];
+    const next = { ...watched };
+    let markedAt = null;
+
+    if (isAdding) {
+      markedAt = Date.now();
+      next[videoId] = markedAt;
+    } else {
+      delete next[videoId];
+    }
+
+    setWatchedVideos(next);
+    await StorageAPI.localSet({ watchedVideos: next });
+
+    // Only adding a mark counts as a watch event; removing it leaves history
+    // untouched. Videos without a usable channel ID still toggle normally.
+    if (isAdding && typeof video === 'object' && video?.channelId) {
+      await recordWatchEvent(video.channelId, {
+        videoId,
+        title: video.title || '',
+        watchedAt: markedAt,
+      });
+    }
+  }, [recordWatchEvent]);
 
   /**
    * Enrich channels that are missing names or avatars.
@@ -275,5 +353,6 @@ export function useStorageSync() {
     groups, channelMap, settings, watchedVideos, loading,
     enrichmentStatus, enrichChannels, importSubscribedChannels,
     updateGroups, updateChannelMap, updateSettings, toggleWatched,
+    recordWatchEvent,
   };
 }

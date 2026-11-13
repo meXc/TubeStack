@@ -7,6 +7,7 @@ import { useGroups } from '../context/GroupsContext.jsx';
 import { StorageAPI } from '../utils/storage.js';
 import EmojiPicker from './EmojiPicker.jsx';
 import ChannelGroupPicker from './ChannelGroupPicker.jsx';
+import ChannelNoteEditor from './ChannelNoteEditor.jsx';
 import { log } from '../utils/logger.js';
 
 const MOD = 'Dashboard';
@@ -341,6 +342,9 @@ export default function Dashboard({ onClose }) {
                           {entry.description}
                         </div>
                       )}
+                      <ChannelNoteEditor channelId={chId} note={entry.note} />
+                      <WatchedVideoLine label="First watched" watched={entry.firstWatched} />
+                      <WatchedVideoLine label="Last watched" watched={entry.lastWatched} />
                       <div className="ytsm-channel-groups">
                         {(entry.groups || []).map(gid => (
                           <span key={gid} className="ytsm-channel-group-chip">
@@ -467,6 +471,28 @@ export default function Dashboard({ onClose }) {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+// ─── WatchedVideoLine subcomponent ──────────────────────────────────────────
+function WatchedVideoLine({ label, watched }) {
+  return (
+    <div className="ytsm-channel-watched">
+      <span className="ytsm-channel-watched-label">{label}</span>
+      {watched?.videoId ? (
+        <a
+          className="ytsm-channel-watched-link"
+          href={`https://www.youtube.com/watch?v=${watched.videoId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={watched.title || watched.videoId}
+        >
+          {watched.title || watched.videoId}
+        </a>
+      ) : (
+        <span className="ytsm-channel-watched-empty">—</span>
+      )}
     </div>
   );
 }

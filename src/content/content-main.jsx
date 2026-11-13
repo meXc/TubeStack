@@ -14,6 +14,7 @@ import Dashboard from './components/Dashboard.jsx';
 import MastheadButton from './components/MastheadButton.jsx';
 import ChannelPageButton from './components/ChannelPageButton.jsx';
 import VideoPageButton from './components/VideoPageButton.jsx';
+import WatchPageObserver from './components/WatchPageObserver.jsx';
 import SubscriptionsFilter from './components/SubscriptionsFilter.jsx';
 import { init as initDOMObserver, onPageChange, watchElement, getPageContext } from './utils/dom-observer.js';
 import { log } from './utils/logger.js';
@@ -93,6 +94,11 @@ function AppController() {
       {/* Video page button */}
       {pageContext.pageType === 'watch' && (
         <VideoPageInjector key={pageContext.videoId} />
+      )}
+
+      {/* Watch history observer — one observation per video page view */}
+      {pageContext.pageType === 'watch' && (
+        <WatchPageObserver key={pageContext.videoId} videoId={pageContext.videoId} />
       )}
 
       {/* Subscriptions filter */}
