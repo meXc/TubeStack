@@ -127,24 +127,35 @@ function _readDescription(renderer) {
 
 /**
  * Read a renderer's identity. Prefers IDs embedded in the page markup so no
- * network lookup is needed; falls back to the channel handle.
+ * network lookup is needed; falls back to the channel handle. The handle is
+ * also captured when an ID is present, since the channels page renders both.
  */
 function _readIdentity(renderer) {
   const externalId = _attr(renderer, 'data-channel-external-id').trim();
-  if (externalId.startsWith('UC')) return { id: externalId };
+  let id = externalId.startsWith('UC') ? externalId : null;
 
   const links = _queryAll(renderer, 'a[href]');
-  for (const link of links) {
-    const match = _attr(link, 'href').match(/\/channel\/(UC[\w-]+)/);
-    if (match) return { id: match[1] };
+  if (!id) {
+    for (const link of links) {
+      const match = _attr(link, 'href').match(/\/channel\/(UC[\w-]+)/);
+      if (match) {
+        id = match[1];
+        break;
+      }
+    }
   }
 
+  let handle = null;
   for (const link of links) {
     const match = _attr(link, 'href').match(/\/@([^/?#]+)/);
-    if (match) return { handle: `@${match[1]}` };
+    if (match) {
+      handle = `@${match[1]}`;
+      break;
+    }
   }
 
-  return null;
+  if (!id && !handle) return null;
+  return { ...(id ? { id } : {}), ...(handle ? { handle } : {}) };
 }
 
 /**
@@ -180,7 +191,7 @@ async function _resolveHandles(handles, resolver, limit = HANDLE_CONCURRENCY) {
  * @param {Document|Element} [root=document] - Page (or fake root for tests).
  * @param {(handle: string) => Promise<string|null>} [resolver] - Handle resolver,
  *   injectable for tests. Defaults to the YouTube API helper.
- * @returns {Promise<{channels: Array<{id: string, name: string, avatar: string|null, description: string|null}>, skipped: number}>}
+ * @returns {Promise<{channels: Array<{id: string, name: string, avatar: string|null, description: string|null, handle?: string}>, skipped: number}>}
  */
 export async function collectSubscribedChannels(root = document, resolver = resolveChannelId) {
   const container = _findChannelsContainer(root);
@@ -228,6 +239,7 @@ export async function collectSubscribedChannels(root = document, resolver = reso
       if (!existing.name && entry.name) existing.name = entry.name;
       if (!existing.avatar && entry.avatar) existing.avatar = entry.avatar;
       if (!existing.description && entry.description) existing.description = entry.description;
+      if (!existing.handle && entry.handle) existing.handle = entry.handle;
       continue;
     }
 
@@ -237,6 +249,7 @@ export async function collectSubscribedChannels(root = document, resolver = reso
       avatar: entry.avatar || null,
       description: entry.description || null,
     };
+    if (entry.handle) channel.handle = entry.handle;
     byId.set(id, channel);
     channels.push(channel);
   }
@@ -247,11 +260,11 @@ export async function collectSubscribedChannels(root = document, resolver = reso
 
 /**
  * Merge collected channels into an existing channel map without removing
- * anything. Existing groups are preserved; only missing name/avatar/description
- * details are filled. New channels start with an empty group list.
+ * anything. Existing groups are preserved; only missing name/avatar/description/
+ * handle details are filled. New channels start with an empty group list.
  *
  * @param {Object} currentMap - Existing channelMap.
- * @param {Array<{id: string, name?: string, avatar?: string|null, description?: string|null}>} channels
+ * @param {Array<{id: string, name?: string, avatar?: string|null, description?: string|null, handle?: string}>} channels
  * @returns {{channelMap: Object, added: number, updated: number}}
  */
 export function mergeImportedChannels(currentMap, channels) {
@@ -265,12 +278,14 @@ export function mergeImportedChannels(currentMap, channels) {
 
     const existing = merged[channel.id];
     if (!existing) {
-      merged[channel.id] = {
+      const created = {
         name: channel.name || channel.id,
         avatar: channel.avatar || null,
         description: channel.description || null,
         groups: [],
       };
+      if (channel.handle) created.handle = channel.handle;
+      merged[channel.id] = created;
       added++;
       continue;
     }
@@ -288,6 +303,10 @@ export function mergeImportedChannels(currentMap, channels) {
     }
     if (!next.description && channel.description) {
       next.description = channel.description;
+      changed = true;
+    }
+    if (!next.handle && channel.handle) {
+      next.handle = channel.handle;
       changed = true;
     }
     if (changed) {

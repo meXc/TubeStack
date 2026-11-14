@@ -22,6 +22,42 @@ const SIDEBAR_POSITIONS = [
   { value: 'bottom', label: 'Bottom (default)' },
 ];
 
+const WATCHED_TIME_FORMAT = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+
+/** Format a watch timestamp for display; null when missing or invalid. */
+export function formatWatchedAt(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    return WATCHED_TIME_FORMAT.format(date);
+  } catch (_) {
+    return date.toLocaleString();
+  }
+}
+
+/**
+ * Derive the Channels tab list from the channel map: filter by the ungrouped
+ * toggle and text search, then sort by display name. The caller slices to 100.
+ */
+export function selectChannelEntries(channelMap, { searchQuery = '', ungroupedOnly = false } = {}) {
+  const query = searchQuery.trim().toLowerCase();
+  return Object.entries(channelMap)
+    .filter(([id, entry]) => {
+      if (ungroupedOnly && entry.groups?.length) return false;
+      if (!query) return true;
+      return (
+        id.toLowerCase().includes(query) ||
+        (entry.name || '').toLowerCase().includes(query) ||
+        (entry.handle || '').toLowerCase().includes(query)
+      );
+    })
+    .sort((a, b) => (a[1].name || a[0]).localeCompare(b[1].name || b[0]));
+}
+
 export default function Dashboard({ onClose }) {
   const {
     groups,
@@ -37,6 +73,7 @@ export default function Dashboard({ onClose }) {
   const [activeTab, setActiveTab] = useState('groups');
   const [newGroupName, setNewGroupName] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [ungroupedOnly, setUngroupedOnly] = useState(false);
   const [importStatus, setImportStatus] = useState(null);
   const [refreshStatus, setRefreshStatus] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -117,13 +154,7 @@ export default function Dashboard({ onClose }) {
   );
 
   // ─── Channels Tab ─────────────────────────────────────────────────────────
-  const channelEntries = Object.entries(channelMap)
-    .filter(([id, entry]) => {
-      if (!searchQuery) return true;
-      const q = searchQuery.toLowerCase();
-      return id.toLowerCase().includes(q) || (entry.name || '').toLowerCase().includes(q);
-    })
-    .sort((a, b) => (a[1].name || a[0]).localeCompare(b[1].name || b[0]));
+  const channelEntries = selectChannelEntries(channelMap, { searchQuery, ungroupedOnly });
 
   const getGroupName = useCallback(
     (groupId) => {
@@ -352,6 +383,15 @@ export default function Dashboard({ onClose }) {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
+                <label className="ytsm-ungrouped-filter">
+                  <input
+                    type="checkbox"
+                    className="ytsm-ungrouped-filter-input"
+                    checked={ungroupedOnly}
+                    onChange={(e) => setUngroupedOnly(e.target.checked)}
+                  />
+                  <span>Ungrouped only</span>
+                </label>
                 <span
                   style={{ fontSize: 13, color: 'var(--ytsm-text-disabled)', whiteSpace: 'nowrap' }}
                 >
@@ -405,9 +445,13 @@ export default function Dashboard({ onClose }) {
                   <div
                     style={{ textAlign: 'center', padding: 40, color: 'var(--ytsm-text-disabled)' }}
                   >
-                    {searchQuery
-                      ? 'No channels match your search.'
-                      : 'No channels mapped yet. Visit channel pages and add them to groups!'}
+                    {ungroupedOnly
+                      ? searchQuery
+                        ? 'No ungrouped channels match your search.'
+                        : 'No ungrouped channels found.'
+                      : searchQuery
+                        ? 'No channels match your search.'
+                        : 'No channels mapped yet. Visit channel pages and add them to groups!'}
                   </div>
                 )}
                 {channelEntries.slice(0, 100).map(([chId, entry]) => (
@@ -422,7 +466,10 @@ export default function Dashboard({ onClose }) {
                       )}
                     </div>
                     <div className="ytsm-channel-info">
-                      <div className="ytsm-channel-name">{entry.name || chId}</div>
+                      <div className="ytsm-channel-name" title={entry.name || chId}>
+                        {entry.name || chId}
+                      </div>
+                      <ChannelIdentity channelId={chId} handle={entry.handle} />
                       {entry.description && (
                         <div className="ytsm-channel-description" title={entry.description}>
                           {entry.description}
@@ -590,21 +637,69 @@ export default function Dashboard({ onClose }) {
   );
 }
 
+// ─── ChannelIdentity subcomponent ───────────────────────────────────────────
+export function ChannelIdentity({ channelId, handle }) {
+  return (
+    <div className="ytsm-channel-identity">
+      {handle && (
+        <>
+          <a
+            className="ytsm-channel-handle"
+            href={`https://www.youtube.com/${handle}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={handle}
+          >
+            {handle}
+          </a>
+          <span className="ytsm-channel-identity-sep" aria-hidden="true">
+            ·
+          </span>
+        </>
+      )}
+      <a
+        className="ytsm-channel-id"
+        href={`https://www.youtube.com/channel/${channelId}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={channelId}
+      >
+        {channelId}
+      </a>
+    </div>
+  );
+}
+
 // ─── WatchedVideoLine subcomponent ──────────────────────────────────────────
-function WatchedVideoLine({ label, watched }) {
+export function WatchedVideoLine({ label, watched }) {
+  const watchedAt = formatWatchedAt(watched?.watchedAt);
+  const fullWatchedAt =
+    watchedAt && watched?.watchedAt ? new Date(watched.watchedAt).toLocaleString() : null;
+
   return (
     <div className="ytsm-channel-watched">
       <span className="ytsm-channel-watched-label">{label}</span>
       {watched?.videoId ? (
-        <a
-          className="ytsm-channel-watched-link"
-          href={`https://www.youtube.com/watch?v=${watched.videoId}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={watched.title || watched.videoId}
-        >
-          {watched.title || watched.videoId}
-        </a>
+        <>
+          <a
+            className="ytsm-channel-watched-link"
+            href={`https://www.youtube.com/watch?v=${watched.videoId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={watched.title || watched.videoId}
+          >
+            {watched.title || watched.videoId}
+          </a>
+          {watchedAt && (
+            <time
+              className="ytsm-channel-watched-time"
+              dateTime={new Date(watched.watchedAt).toISOString()}
+              title={fullWatchedAt}
+            >
+              {watchedAt}
+            </time>
+          )}
+        </>
       ) : (
         <span className="ytsm-channel-watched-empty">—</span>
       )}

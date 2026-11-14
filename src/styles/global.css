@@ -654,6 +654,31 @@ html:not([dark]) {
   min-width: 200px;
 }
 
+.ytsm-ungrouped-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 0 2px;
+  font-size: 12px;
+  color: var(--ytsm-text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ytsm-ungrouped-filter-input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--ytsm-primary);
+  cursor: pointer;
+}
+
+.ytsm-ungrouped-filter:hover {
+  color: var(--ytsm-text-primary);
+}
+
 .ytsm-select {
   height: 40px;
   padding: 0 12px;
@@ -763,6 +788,51 @@ html:not([dark]) {
   text-overflow: ellipsis;
 }
 
+.ytsm-channel-identity {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 1px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ytsm-text-disabled);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ytsm-channel-handle,
+.ytsm-channel-id {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ytsm-text-disabled);
+  text-decoration: none;
+}
+
+.ytsm-channel-handle {
+  flex-shrink: 1;
+  color: var(--ytsm-text-secondary);
+}
+
+.ytsm-channel-id {
+  flex-shrink: 1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.ytsm-channel-handle:hover,
+.ytsm-channel-id:hover {
+  color: var(--ytsm-primary);
+  text-decoration: underline;
+}
+
+.ytsm-channel-identity-sep {
+  flex-shrink: 0;
+  color: var(--ytsm-text-disabled);
+}
+
 .ytsm-channel-description {
   margin-top: 2px;
   font-size: 12px;
@@ -828,6 +898,14 @@ html:not([dark]) {
 
 .ytsm-channel-watched-empty {
   color: var(--ytsm-text-disabled);
+}
+
+.ytsm-channel-watched-time {
+  flex-shrink: 0;
+  margin-left: 2px;
+  color: var(--ytsm-text-disabled);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .ytsm-channel-tags {

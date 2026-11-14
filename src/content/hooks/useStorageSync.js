@@ -13,6 +13,50 @@ import { fetchChannelDetailsBatch } from '../utils/youtube-api.js';
 
 const MOD = 'useStorageSync';
 
+/**
+ * Whether a channel entry needs a detail fetch. `handle === undefined` means
+ * the handle was never checked; `null` means checked and unavailable.
+ *
+ * @param {string} id - Channel ID (map key).
+ * @param {Object} entry - Channel map entry.
+ * @param {boolean} force - Manual refresh: bypass the "already enriched" check.
+ * @returns {boolean}
+ */
+export function needsEnrichment(id, entry, force = false) {
+  const handleMissing = entry?.handle === undefined;
+  if (force) return !entry?.avatar || handleMissing;
+  const nameIsId = !entry?.name || entry.name === id || entry.name.startsWith('UC');
+  return nameIsId || !entry?.avatar || handleMissing;
+}
+
+/**
+ * Merge fetched channel details into a channel map in place. Only fills
+ * missing values and never overwrites an existing handle. A `null` handle
+ * from a successful fetch marks the channel as checked so it is not retried.
+ *
+ * @param {Object} channelMap - Fresh channel map from storage.
+ * @param {Map<string, {name?: string|null, avatar?: string|null, handle?: string|null}>} results
+ * @returns {Object} The same channel map.
+ */
+export function mergeEnrichedDetails(channelMap, results) {
+  for (const [chId, details] of results) {
+    const entry = channelMap[chId];
+    if (!entry) continue;
+    if (details.name && (!entry.name || entry.name === chId || entry.name.startsWith('UC'))) {
+      entry.name = details.name;
+    }
+    if (!entry.avatar && details.avatar) {
+      entry.avatar = details.avatar;
+    }
+    if (details.handle && !entry.handle) {
+      entry.handle = details.handle;
+    } else if (details.handle === null && entry.handle === undefined) {
+      entry.handle = null;
+    }
+  }
+  return channelMap;
+}
+
 export function useStorageSync() {
   const [groups, setGroups] = useState([]);
   const [channelMap, setChannelMap] = useState({});
@@ -334,7 +378,7 @@ export function useStorageSync() {
   );
 
   /**
-   * Enrich channels that are missing names or avatars.
+   * Enrich channels that are missing names, avatars, or handles.
    * Can be called manually from Dashboard or runs automatically after load.
    */
   const enrichChannels = useCallback(async (force = false) => {
@@ -348,12 +392,7 @@ export function useStorageSync() {
 
       // Find channels needing enrichment
       const needsEnrich = Object.entries(current)
-        .filter(([id, entry]) => {
-          if (force) return !entry.avatar; // Force: re-fetch all missing avatars
-          // Auto: only fetch if name equals ID or no avatar
-          const nameIsId = !entry.name || entry.name === id || entry.name.startsWith('UC');
-          return nameIsId || !entry.avatar;
-        })
+        .filter(([id, entry]) => needsEnrichment(id, entry, force))
         .map(([id]) => id);
 
       if (needsEnrich.length === 0) {
@@ -373,21 +412,7 @@ export function useStorageSync() {
       if (results.size > 0) {
         const freshStored = await StorageAPI.localGet(['channelMap']);
         const freshMap = freshStored.channelMap || {};
-        for (const [chId, details] of results) {
-          if (freshMap[chId]) {
-            if (
-              details.name &&
-              (!freshMap[chId].name ||
-                freshMap[chId].name === chId ||
-                freshMap[chId].name.startsWith('UC'))
-            ) {
-              freshMap[chId].name = details.name;
-            }
-            if (details.avatar) {
-              freshMap[chId].avatar = details.avatar;
-            }
-          }
-        }
+        mergeEnrichedDetails(freshMap, results);
         await StorageAPI.localSet({ channelMap: freshMap });
         setChannelMap(freshMap);
         channelMapRef.current = freshMap;

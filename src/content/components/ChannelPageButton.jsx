@@ -5,7 +5,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGroups } from '../context/GroupsContext.jsx';
 import { log } from '../utils/logger.js';
-import { parseCurrentChannelInfo, resolveChannelId } from '../utils/youtube-api.js';
+import {
+  parseCurrentChannelHandle,
+  parseCurrentChannelInfo,
+  resolveChannelId,
+} from '../utils/youtube-api.js';
 
 const MOD = 'ChannelPageBtn';
 
@@ -39,21 +43,33 @@ export default function ChannelPageButton() {
 
       if (!cancelled && id) {
         setChannelId(id);
-        // Auto-register channel name + avatar (partial update — safe even during loading)
-        if (!channelMap[id]?.avatar) {
-          const name =
-            document.querySelector(
-              '#channel-name yt-formatted-string, #channel-header ytd-channel-name yt-formatted-string',
-            )?.textContent ||
-            channelMap[id]?.name ||
-            id;
-          const avatar =
-            document.querySelector(
-              'yt-page-header-renderer yt-img-shadow img, #channel-header-container yt-img-shadow img, ytd-c4-tabbed-header-renderer #avatar img',
-            )?.src ||
-            channelMap[id]?.avatar ||
-            null;
-          await updateChannelMap({ [id]: { name, avatar, groups: channelMap[id]?.groups || [] } });
+        // Auto-register channel name, avatar, and handle (partial update — safe
+        // even during loading). Runs for missing avatars and missing handles so
+        // channels registered earlier can gain a handle without losing data.
+        const existing = channelMap[id];
+        const handle = parseCurrentChannelHandle(info);
+        const needsHandle = !!handle && !existing?.handle;
+        if (!existing?.avatar || needsHandle) {
+          const patch = {};
+          if (!existing?.avatar) {
+            const name =
+              document.querySelector(
+                '#channel-name yt-formatted-string, #channel-header ytd-channel-name yt-formatted-string',
+              )?.textContent ||
+              existing?.name ||
+              id;
+            const avatar =
+              document.querySelector(
+                'yt-page-header-renderer yt-img-shadow img, #channel-header-container yt-img-shadow img, ytd-c4-tabbed-header-renderer #avatar img',
+              )?.src ||
+              existing?.avatar ||
+              null;
+            patch.name = name;
+            patch.avatar = avatar;
+            patch.groups = existing?.groups || [];
+          }
+          if (needsHandle) patch.handle = handle;
+          await updateChannelMap({ [id]: patch });
         }
       }
       if (!cancelled) setLoading(false);

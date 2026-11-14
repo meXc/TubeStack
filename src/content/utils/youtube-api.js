@@ -148,8 +148,36 @@ export async function resolveChannelId(input) {
 
 // ── Channel Detail Fetching ───────────────────────────────────────────────────
 /**
- * Fetch channel details (name, avatar) using InnerTube browse endpoint.
- * Returns { name, avatar } or null on failure.
+ * Extract a channel `@handle` from a browse response.
+ * Prefers the canonical vanity URL, then page-header metadata text.
+ */
+function _extractChannelHandle(data) {
+  const vanity = data?.metadata?.channelMetadataRenderer?.vanityChannelUrl;
+  if (vanity) {
+    const match = String(vanity).match(/\/@([^/?#]+)/);
+    if (match) return `@${match[1]}`;
+  }
+
+  const pageHeader = data?.header?.pageHeaderRenderer;
+  const headerText = pageHeader?.content?.pageHeaderViewModel?.metadata?.contentMetadataViewModel;
+  const rows =
+    headerText?.metadataRows || pageHeader?.metadata?.contentMetadataViewModel?.metadataRows || [];
+
+  for (const row of rows) {
+    for (const part of row?.metadataParts || []) {
+      const text = part?.text?.content || part?.text?.simpleText || '';
+      const match = String(text).match(/@([\w.-]+)/);
+      if (match) return `@${match[1]}`;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Fetch channel details (name, avatar, handle) using InnerTube browse endpoint.
+ * `handle` is `@name` when YouTube exposes one, otherwise `null`.
+ * Returns { name, avatar, handle } or null on failure.
  */
 export async function fetchChannelDetails(channelId) {
   if (!channelId?.startsWith('UC')) return null;
@@ -166,6 +194,7 @@ export async function fetchChannelDetails(channelId) {
 
     let name = null;
     let avatar = null;
+    const handle = _extractChannelHandle(data);
 
     if (header?.title) {
       name = header.title;
@@ -198,13 +227,11 @@ export async function fetchChannelDetails(channelId) {
       avatar = data.metadata.channelMetadataRenderer.avatar.thumbnails[0]?.url || null;
     }
 
-    if (name || avatar) {
-      const result = { name: name || channelId, avatar: avatar || null };
-      _cacheSet(cacheKey, result);
-      return result;
-    }
-
-    return null;
+    // Any successful response counts as "checked": name falls back to the ID,
+    // and a missing handle is reported as null so enrichment does not retry.
+    const result = { name: name || channelId, avatar: avatar || null, handle };
+    _cacheSet(cacheKey, result);
+    return result;
   } catch (err) {
     log.debug(MOD, `Failed to fetch details for ${channelId}`, err.message);
     return null;
@@ -213,7 +240,7 @@ export async function fetchChannelDetails(channelId) {
 
 /**
  * Batch fetch channel details. Processes in chunks of CONCURRENCY.
- * Returns Map<channelId, { name, avatar }>.
+ * Returns Map<channelId, { name, avatar, handle }>.
  * Calls onProgress(completed, total) periodically.
  */
 export async function fetchChannelDetailsBatch(channelIds, onProgress) {
@@ -717,6 +744,30 @@ export function parseCurrentChannelInfo() {
     return { slug: path.split('/')[2], type: 'slug' };
   }
   return null;
+}
+
+/**
+ * Resolve the `@handle` for a channel page. Uses the parsed page info first,
+ * then handle links or the canonical URL rendered in the page header.
+ * Returns `@handle` or null.
+ */
+export function parseCurrentChannelHandle(info = parseCurrentChannelInfo()) {
+  if (info?.handle?.startsWith('@')) return info.handle;
+
+  const selectors = [
+    'yt-page-header-renderer a[href^="/@"]',
+    '#channel-header a[href^="/@"]',
+    'ytd-c4-tabbed-header-renderer a[href^="/@"]',
+  ];
+  for (const selector of selectors) {
+    const href = document.querySelector(selector)?.getAttribute('href') || '';
+    const match = href.match(/^\/@([\w.-]+)/);
+    if (match) return `@${match[1]}`;
+  }
+
+  const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '';
+  const match = canonical.match(/\/@([\w.-]+)/);
+  return match ? `@${match[1]}` : null;
 }
 
 /**
