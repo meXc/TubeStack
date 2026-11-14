@@ -55,20 +55,49 @@ To populate your channel list from your existing subscriptions, open `https://ww
 
 ## Setup and Installation
 
-### Option 1: Quick Install (Loading the ZIP)
+TubeStack requires **Chrome 121 or newer** or **Firefox 160 or newer**.
 
-TubeStack requires **Chrome 121 or newer** or **Firefox 160 or newer**. The release ZIP contains `manifest.json`, `LICENSE`, `dist/`, and `assets/icons/`; the same extracted folder works in both browsers.
+### Firefox: install the signed XPI
+
+Firefox builds are distributed as a signed, unlisted XPI. The add-on declares the permanent ID `tubestack@tubestack.dev`, so Firefox treats every install as the same add-on and keeps its stored groups, channel assignments, notes, and settings across restarts.
+
+1. Obtain the signed `.xpi` for the version you want. It is the file in `web-ext-artifacts/` after signing (see [Signing the Firefox XPI](#signing-the-firefox-xpi)), or the file your distributor provides.
+2. In Firefox, open `about:addons`.
+3. Click the gear icon and choose **Install Add-on From File…**.
+4. Select the `.xpi` file and confirm the install.
+5. TubeStack appears in the add-on list as a normal, permanently installed extension.
+
+Do not use `about:debugging` or a release ZIP for a permanent Firefox install. Those load a temporary add-on that Firefox removes when it restarts.
+
+#### Updating
+
+Unlisted add-ons do not update automatically. There is no `update_url`, so Firefox never checks for a new version. For each new TubeStack version, sign the new build and install the new signed `.xpi` from file the same way. Because the add-on ID stays `tubestack@tubestack.dev`, Firefox replaces the old version in place and keeps your data.
+
+#### Migrating from the temporary add-on
+
+Firefox deletes a temporary add-on's storage when it unloads, so export your data before switching:
+
+1. In the temporary TubeStack add-on, open the TubeStack dashboard.
+2. Use **Export Backup** to download a JSON backup of your groups and channels.
+3. Install the signed `.xpi` as described above.
+4. Open the dashboard in the installed add-on, use **Import Backup**, and select the JSON file.
+
+Settings that are not part of the backup can be re-applied in the dashboard.
+
+### Chrome: quick install (loading the ZIP)
+
+The release ZIP contains `manifest.json`, `LICENSE`, `dist/`, and `assets/icons/`.
 
 1. Download the latest compiled `.zip` file from the repository releases.
 2. Extract the contents of the ZIP file to a folder on your computer.
-3. Open your browser and navigate to the extensions page (e.g., `chrome://extensions/` for Chrome/Brave).
+3. Open `chrome://extensions/` (or your Chromium browser's extensions page).
 4. Enable **Developer mode** (usually found in the top right corner).
 5. Click **Load unpacked** and select the extracted folder.
 6. TubeStack is now installed and ready to be set up!
 
-For Firefox, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and select the `manifest.json` file in the extracted folder. Temporary add-ons are removed when Firefox restarts, so repeat this step after each restart.
+The release ZIP is not a signed Firefox install. For Firefox, use the signed XPI flow above.
 
-### Option 2: Clean Install from Source 
+### Build from source
 
 If you wish to build the extension yourself from its source files, ensure you have [Node.js](https://nodejs.org/) and `npm` installed.
 
@@ -90,16 +119,56 @@ If you wish to build the extension yourself from its source files, ensure you ha
 6. Enable **Developer mode**.
 7. Click **Load unpacked** and select the project root directory (the folder containing `manifest.json` and `dist/`).
 
-#### Loading in Firefox 160+
+For a permanent Firefox install, sign the build and install the resulting XPI as described below. Firefox runs Manifest V3 background code as an event page declared by `background.scripts`, so the shared build works there without a separate package.
 
-Firefox runs Manifest V3 background code as an event page declared by `background.scripts`, so the same build works there without a separate package.
+### Signing the Firefox XPI
 
-1. Open `about:debugging#/runtime/this-firefox`.
-2. Click **Load Temporary Add-on…**.
-3. Select the `manifest.json` file in the project root (or in the root of the extracted release ZIP).
+Signing uploads the staged package to addons.mozilla.org (AMO) on the unlisted channel and downloads a signed XPI. You need a free AMO developer account and API credentials from <https://addons.mozilla.org/developers/addon/api/key/>.
+
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Put the AMO API issuer and secret in environment variables. Keep them out of tracked files.
+
+   PowerShell:
+   ```powershell
+   $env:WEB_EXT_API_KEY = "<issuer>"
+   $env:WEB_EXT_API_SECRET = "<secret>"
+   ```
+
+   Bash:
+   ```bash
+   export WEB_EXT_API_KEY="<issuer>"
+   export WEB_EXT_API_SECRET="<secret>"
+   ```
+3. Bump the version identically in `package.json` and `manifest.json`. It must be higher than the last signed version.
+4. Sign and package:
+   ```bash
+   npm run firefox:sign
+   ```
+
+The command rebuilds the extension, stages the Firefox package, runs `web-ext sign --channel=unlisted`, and writes the signed `.xpi` to `web-ext-artifacts/`; AMO chooses the exact filename. Both `.firefox-package/` and `web-ext-artifacts/` are ignored by git; never commit credentials or signed artifacts.
+
+Related commands:
+
+- `npm run firefox:package` builds and stages only the runtime files in `.firefox-package/`: `manifest.json`, `LICENSE`, `dist/`, and `assets/icons/`. Repository-only screenshots are excluded.
+- `npm run firefox:lint` packages and validates the result. It should report 0 errors; warnings, including one about the Chrome-only `background.service_worker` key, may remain.
+
+#### If AMO requests source code
+
+The build is unminified (`minify: false` in `vite.config.js`), so AMO can usually review the bundle directly. If a reviewer requests human-readable source, attach an archive of the repository (or at least `src/`, `scripts/`, `manifest.json`, `package.json`, `package-lock.json`, and `vite.config.js`) and note that `npm install && npm run build` reproduces `dist/`. To attach it during signing, pass `--upload-source-code <archive>` to `web-ext sign`.
+
+### Development: temporary add-on in Firefox
+
+For local development only, you can load the unpacked extension temporarily:
+
+1. Run `npm run build`.
+2. Open `about:debugging#/runtime/this-firefox`.
+3. Click **Load Temporary Add-on…** and select the `manifest.json` file in the project root.
 4. TubeStack loads immediately.
 
-Firefox removes temporary add-ons when the browser restarts, so repeat these steps after each restart.
+Firefox removes temporary add-ons and their storage when the browser restarts, so repeat these steps after each restart. This path is for development, not for installing TubeStack for normal use.
 
 #### Code quality
 

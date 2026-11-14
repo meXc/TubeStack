@@ -9,6 +9,9 @@
     "build:content": "node scripts/build.mjs",
     "build:bg": "node scripts/build.mjs",
     "build:popup": "node scripts/build.mjs",
+    "firefox:package": "node scripts/package-firefox.mjs",
+    "firefox:lint": "npm run firefox:package && web-ext lint --source-dir .firefox-package",
+    "firefox:sign": "npm run firefox:package && web-ext sign --source-dir .firefox-package --channel=unlisted --artifacts-dir web-ext-artifacts",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "format:check": "biome format .",
@@ -21,6 +24,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.7",
     "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "web-ext": "^10.8.0"
   }
 }

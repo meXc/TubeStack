@@ -1,26 +1,19 @@
 export default function MastheadButton({ onClick }) {
   return (
-    <div className="ytsm-reset ysm-tags" style={{ display: 'flex', alignItems: 'center' }}>
+    <div className="ytsm-reset" style={{ display: 'flex', alignItems: 'center' }}>
       <button
         type="button"
-        className="yt-spec-button-shape-next yt-spec-button-shape-next--tonal yt-spec-button-shape-next--mono yt-spec-button-shape-next--size-m yt-spec-button-shape-next--icon-leading-trailing yt-spec-button-shape-next--disable-text-ellipsis yt-spec-button-shape-next--enable-backdrop-filter-experiment"
+        className="ytSpecButtonShapeNextHost ytSpecButtonShapeNextMono ytSpecButtonShapeNextSizeM ytSpecButtonShapeNextIconOnlyDefault ytSpecButtonShapeNextEnableBackdropFilterExperiment ytsm-masthead-button"
         onClick={onClick}
-        title="Manage Subscription Groups"
+        aria-label="Open TubeStack dashboard"
+        title="Open TubeStack dashboard"
         style={{ cursor: 'pointer' }}
       >
         <img
           src={chrome.runtime.getURL('assets/icons/icon48.png')}
-          style={{ width: 24, height: 24, marginRight: 6, borderRadius: '4px' }}
-          alt="TubeStack"
+          style={{ width: 24, height: 24, borderRadius: '4px', display: 'block' }}
+          alt=""
         />
-        <div className="yt-spec-button-shape-next__button-text-content">
-          <span
-            className="yt-core-attributed-string yt-core-attributed-string--white-space-no-wrap"
-            style={{ color: 'var(--iron-icon-fill-color, var(--yt-spec-text-primary))' }}
-          >
-            TubeStack
-          </span>
-        </div>
       </button>
     </div>
   );

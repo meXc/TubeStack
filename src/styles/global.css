@@ -1775,53 +1775,20 @@ html:not([dark]) {
    MASTHEAD — Dashboard Button
    ═══════════════════════════════════════════════════════════════════════════════ */
 
-.ytsm-masthead-btn-wrapper {
-  display: inline-flex;
-  align-items: center;
-  margin-right: 4px;
+/* YouTube's icon-only classes supply geometry and theming, but a raw injected
+   button does not receive the hover/focus feedback its Wiz wrapper provides. */
+.ytsm-masthead-button {
+  color: var(--yt-sys-color-baseline--text-primary, currentColor);
+  transition: background-color 100ms ease;
 }
 
-.ytsm-masthead-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 18px;
-  background: transparent;
-  color: var(--ytsm-text-primary, #f1f1f1);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background 200ms ease,
-    color 200ms ease;
-  font-family: 'Roboto', 'YouTube Sans', sans-serif;
-  white-space: nowrap;
+.ytsm-masthead-button:hover {
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
 }
 
-.ytsm-masthead-btn:hover {
-  background: var(--ytsm-bg-hover, #3e3e3e);
-}
-
-.ytsm-masthead-btn-icon {
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.ytsm-masthead-btn-icon svg {
-  width: 24px;
-  height: 24px;
-  fill: currentColor;
-}
-
-.ytsm-masthead-btn-text {
-  line-height: 1;
+.ytsm-masthead-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 
 /* Video title tooltip on hover — override clamp to show full text */

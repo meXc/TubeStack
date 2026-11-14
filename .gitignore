@@ -4,6 +4,10 @@ node_modules/
 # Build output
 dist/
 
+# Firefox packaging and signing output
+.firefox-package/
+web-ext-artifacts/
+
 # Environment
 .env
 .env.local
