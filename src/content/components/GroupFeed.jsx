@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGroups } from '../context/GroupsContext.jsx';
+import { findGroupById, flattenGroups, getEffectiveChannelIds } from '../utils/group-path.js';
 import { log } from '../utils/logger.js';
 import { getGroupVideos } from '../utils/youtube-api.js';
 import VideoCard, { VideoCardSkeleton } from './VideoCard.jsx';
@@ -29,21 +30,13 @@ export default function GroupFeed({ group, onClose, onSwitchGroup }) {
   const [gridCols, setGridCols] = useState(settings.defaultGridColumns || 4);
   const dropdownRef = useRef(null);
 
-  // Get channel IDs for this group
+  // Get effective channel IDs (own group + all descendants) for any group
   const getGroupChannelIds = useCallback(
-    (g) => {
-      const ids = [];
-      for (const [chId, entry] of Object.entries(channelMap)) {
-        if (entry.groups?.includes(g.id)) {
-          ids.push(chId);
-        }
-      }
-      return ids;
-    },
-    [channelMap],
+    (g) => getEffectiveChannelIds(groups, channelMap, g),
+    [groups, channelMap],
   );
 
-  // Fetch videos when group changes
+  // Fetch videos when group or its membership changes
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -51,8 +44,8 @@ export default function GroupFeed({ group, onClose, onSwitchGroup }) {
     setVideos([]);
 
     async function fetchVideos() {
-      const channelIds = getGroupChannelIds(group);
-      log.info(MOD, `Fetching videos for "${group.name}" (${channelIds.length} channels)`);
+      const channelIds = getGroupChannelIds(resolvedGroup);
+      log.info(MOD, `Fetching videos for "${resolvedGroup.name}" (${channelIds.length} channels)`);
 
       if (channelIds.length === 0) {
         setLoading(false);
@@ -69,13 +62,13 @@ export default function GroupFeed({ group, onClose, onSwitchGroup }) {
         if (!cancelled) {
           setVideos(result);
           setLoading(false);
-          log.info(MOD, `Loaded ${result.length} videos for "${group.name}"`);
+          log.info(MOD, `Loaded ${result.length} videos for "${resolvedGroup.name}"`);
         }
       } catch (err) {
         if (!cancelled) {
           setError(`Failed to load videos: ${err.message}`);
           setLoading(false);
-          log.error(MOD, `Feed fetch failed for "${group.name}"`, err);
+          log.error(MOD, `Feed fetch failed for "${resolvedGroup.name}"`, err);
         }
       }
     }
@@ -84,7 +77,7 @@ export default function GroupFeed({ group, onClose, onSwitchGroup }) {
     return () => {
       cancelled = true;
     };
-  }, [group, channelMap, getGroupChannelIds, settings.defaultFetchVolume]);
+  }, [resolvedGroup, channelMap, getGroupChannelIds, settings.defaultFetchVolume]);
 
   // ESC key to close
   useEffect(() => {
@@ -110,7 +103,7 @@ export default function GroupFeed({ group, onClose, onSwitchGroup }) {
   }, [showDropdown]);
 
   // Flatten groups for switcher
-  const allGroups = flattenGroupsForSwitcher(groups);
+  const allGroups = flattenGroups(groups);
 
   const colsClass = `cols-${gridCols}`;
 
@@ -176,7 +169,7 @@ export default function GroupFeed({ group, onClose, onSwitchGroup }) {
                       if (g.id !== group.id) onSwitchGroup?.(g);
                     }}
                   >
-                    <span>{g.name}</span>
+                    <span>{g.path}</span>
                     <span style={{ fontSize: 12, color: 'var(--ytsm-text-disabled)' }}>
                       {getGroupChannelIds(g).length} ch
                     </span>
@@ -252,27 +245,4 @@ export default function GroupFeed({ group, onClose, onSwitchGroup }) {
       </div>
     </div>
   );
-}
-
-/** Recursively find a group by ID, including groups nested in `children`. */
-function findGroupById(groups, id) {
-  for (const g of groups) {
-    if (g.id === id) return g;
-    if (g.children?.length > 0) {
-      const nested = findGroupById(g.children, id);
-      if (nested) return nested;
-    }
-  }
-  return null;
-}
-
-function flattenGroupsForSwitcher(groups, depth = 0) {
-  const result = [];
-  for (const g of groups) {
-    result.push({ ...g, depth });
-    if (g.children?.length > 0) {
-      result.push(...flattenGroupsForSwitcher(g.children, depth + 1));
-    }
-  }
-  return result;
 }

@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGroups } from '../context/GroupsContext.jsx';
+import { findGroupById, getEffectiveChannelIds } from '../utils/group-path.js';
 import { log } from '../utils/logger.js';
 import { StorageAPI } from '../utils/storage.js';
 import ChannelGroupPicker from './ChannelGroupPicker.jsx';
@@ -157,10 +158,7 @@ export default function Dashboard({ onClose }) {
   const channelEntries = selectChannelEntries(channelMap, { searchQuery, ungroupedOnly });
 
   const getGroupName = useCallback(
-    (groupId) => {
-      const g = groups.find((g) => g.id === groupId);
-      return g?.name || groupId;
-    },
+    (groupId) => findGroupById(groups, groupId)?.name || groupId,
     [groups],
   );
 
@@ -353,9 +351,7 @@ export default function Dashboard({ onClose }) {
                   <GroupRow
                     key={group.id}
                     group={group}
-                    channelCount={
-                      Object.values(channelMap).filter((e) => e.groups?.includes(group.id)).length
-                    }
+                    channelCount={getEffectiveChannelIds(groups, channelMap, group).length}
                     onDelete={() => handleDeleteGroup(group.id)}
                     onRename={(name) => handleRenameGroup(group.id, name)}
                     onMoveUp={() => moveGroup(index, -1)}

@@ -5,18 +5,10 @@
  */
 import { useCallback, useState } from 'react';
 import { useGroups } from '../context/GroupsContext.jsx';
+import { getEffectiveChannelIds } from '../utils/group-path.js';
 import { log } from '../utils/logger.js';
 
 const MOD = 'Sidebar';
-
-/** Count channels in a group by checking channelMap */
-function countGroupChannels(group, channelMap) {
-  let count = 0;
-  for (const entry of Object.values(channelMap)) {
-    if (entry.groups?.includes(group.id)) count++;
-  }
-  return count;
-}
 
 /** Flatten nested groups for display */
 function flattenGroups(groups, depth = 0) {
@@ -75,7 +67,9 @@ export default function SidebarSection({ onOpenFeed, onOpenDashboard }) {
               {group.icon || group.name.charAt(0).toUpperCase()}
             </span>
             <span className="ytsm-group-name">{group.name}</span>
-            <span className="ytsm-group-count">{countGroupChannels(group, channelMap)}</span>
+            <span className="ytsm-group-count">
+              {getEffectiveChannelIds(groups, channelMap, group).length}
+            </span>
           </button>
         ))}
 

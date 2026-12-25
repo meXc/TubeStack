@@ -4,17 +4,19 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGroups } from '../context/GroupsContext.jsx';
+import { flattenGroups } from '../utils/group-path.js';
 import { log } from '../utils/logger.js';
 import {
   parseCurrentChannelHandle,
   parseCurrentChannelInfo,
   resolveChannelId,
 } from '../utils/youtube-api.js';
+import NewGroupForm from './NewGroupForm.jsx';
 
 const MOD = 'ChannelPageBtn';
 
 export default function ChannelPageButton() {
-  const { groups, channelMap, updateChannelMap } = useGroups();
+  const { groups, channelMap, updateChannelMap, createGroupPathAndAssign } = useGroups();
   const [channelId, setChannelId] = useState(null);
   const [showMenu, setShowMenu] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -138,10 +140,10 @@ export default function ChannelPageButton() {
         <div className="ytsm-group-dropdown-menu visible">
           {groups.length === 0 && (
             <div style={{ padding: '12px', fontSize: 13, color: 'var(--ytsm-text-disabled)' }}>
-              No groups yet. Create one in the Dashboard.
+              No groups yet.
             </div>
           )}
-          {groups.map((group) => {
+          {flattenGroups(groups).map((group) => {
             const isIn = memberGroups.includes(group.id);
             return (
               <button
@@ -151,10 +153,21 @@ export default function ChannelPageButton() {
                 onClick={() => toggleGroup(group.id)}
               >
                 <div className={`ytsm-mini-checkbox ${isIn ? 'checked' : ''}`}></div>
-                <span className="ytsm-dropdown-label">{group.name}</span>
+                <span
+                  className={`ytsm-dropdown-label ${group.depth > 0 ? 'ytsm-nested-group-label' : ''}`}
+                  style={group.depth > 0 ? { paddingLeft: group.depth * 10 } : undefined}
+                >
+                  {group.path}
+                </span>
               </button>
             );
           })}
+          <NewGroupForm
+            groups={groups}
+            channelId={channelId}
+            onCreateGroupPath={createGroupPathAndAssign}
+            onDone={() => setShowMenu(false)}
+          />
         </div>
       )}
     </div>

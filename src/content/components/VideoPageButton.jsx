@@ -4,13 +4,15 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGroups } from '../context/GroupsContext.jsx';
+import { flattenGroups } from '../utils/group-path.js';
 import { log } from '../utils/logger.js';
 import { parseCurrentVideoChannelId } from '../utils/youtube-api.js';
+import NewGroupForm from './NewGroupForm.jsx';
 
 const MOD = 'VideoPageBtn';
 
 export default function VideoPageButton() {
-  const { groups, channelMap, updateChannelMap } = useGroups();
+  const { groups, channelMap, updateChannelMap, createGroupPathAndAssign } = useGroups();
   const [channelId, setChannelId] = useState(null);
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef(null);
@@ -137,7 +139,7 @@ export default function VideoPageButton() {
               No groups yet.
             </div>
           )}
-          {groups.map((group) => {
+          {flattenGroups(groups).map((group) => {
             const isIn = memberGroups.includes(group.id);
             return (
               <button
@@ -147,10 +149,21 @@ export default function VideoPageButton() {
                 onClick={() => toggleGroup(group.id)}
               >
                 <div className={`ytsm-mini-checkbox ${isIn ? 'checked' : ''}`}></div>
-                <span className="ytsm-dropdown-label">{group.name}</span>
+                <span
+                  className={`ytsm-dropdown-label ${group.depth > 0 ? 'ytsm-nested-group-label' : ''}`}
+                  style={group.depth > 0 ? { paddingLeft: group.depth * 10 } : undefined}
+                >
+                  {group.path}
+                </span>
               </button>
             );
           })}
+          <NewGroupForm
+            groups={groups}
+            channelId={channelId}
+            onCreateGroupPath={createGroupPathAndAssign}
+            onDone={() => setShowMenu(false)}
+          />
         </div>
       )}
     </div>

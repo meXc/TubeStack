@@ -6,6 +6,7 @@
  * Data: groups (array), channelMap (object), settings (object), watchedVideos (Set).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createGroupPath, makeGroupId, parseGroupPath } from '../utils/group-path.js';
 import { log } from '../utils/logger.js';
 import { StorageAPI } from '../utils/storage.js';
 import { collectSubscribedChannels, mergeImportedChannels } from '../utils/subscription-import.js';
@@ -246,7 +247,7 @@ export function useStorageSync() {
   }, []);
 
   /**
-   * ATOMIC watch-event recording — reads fresh `channelMap` from storage,
+   * ATOMIC watch-event recording - reads fresh `channelMap` from storage,
    * merges only the channel's `firstWatched`/`lastWatched` fields, writes once,
    * and updates React state.
    *
@@ -255,11 +256,11 @@ export function useStorageSync() {
    *
    * @param {string} channelId - Stored channel ID.
    * @param {{videoId: string, title?: string, watchedAt?: number}} video
-   * @returns {Promise<boolean>} True when the channel map was written.
+   * @returns {Promise<boolean>} True when the event is persisted or no write is needed; false on persistence failure.
    */
   const recordWatchEvent = useCallback(async (channelId, video) => {
     if (!loadedRef.current) {
-      log.warn(MOD, 'Refusing to record watch event — data not loaded yet');
+      log.warn(MOD, 'Refusing to record watch event - data not loaded yet');
       return false;
     }
     if (!channelId || !video?.videoId) return false;
@@ -277,7 +278,7 @@ export function useStorageSync() {
     const entry = current[channelId];
     if (!entry) {
       log.debug(MOD, `Skipping watch event for unstored channel ${channelId}`);
-      return false;
+      return true;
     }
 
     const nextEntry = { ...entry };
@@ -291,18 +292,92 @@ export function useStorageSync() {
       nextEntry.lastWatched = event;
     }
 
-    // Nothing changed (an older event arrived) — avoid an unnecessary write.
+    // Nothing changed (an older event arrived) - avoid an unnecessary write.
     if (nextEntry.firstWatched === first && nextEntry.lastWatched === last) {
-      return false;
+      return true;
     }
 
     const merged = { ...current, [channelId]: nextEntry };
-    await StorageAPI.localSet({ channelMap: merged });
+    const ok = await StorageAPI.localSet({ channelMap: merged });
+    if (!ok) {
+      log.warn(MOD, `Failed to persist watch event for ${channelId}: ${event.videoId}`);
+      return false;
+    }
+
     setChannelMap(merged);
     channelMapRef.current = merged;
 
     log.debug(MOD, `Recorded watch event for ${channelId}: ${event.videoId}`);
     return true;
+  }, []);
+
+  /**
+   * ATOMIC create-group-path-and-assign - resolves a slash-separated group path
+   * (creating missing parents/leaf, reusing case-insensitive matches) and adds
+   * the target group ID to the channel's `groups`. Reads fresh `groups` and
+   * `channelMap` once, writes only the changed keys once, and updates React
+   * state only after a successful write.
+   *
+   * @param {string} path - Group path, e.g. "Tech/AI".
+   * @param {string} channelId - Channel to assign to the leaf group.
+   * @returns {Promise<{ok: boolean, existing?: boolean, group?: Object}>}
+   */
+  const createGroupPathAndAssign = useCallback(async (path, channelId) => {
+    if (!loadedRef.current) {
+      log.warn(MOD, 'Refusing to create group path - data not loaded yet');
+      return { ok: false };
+    }
+    const segments = parseGroupPath(path);
+    if (segments.length === 0 || !channelId) return { ok: false };
+
+    // Read FRESH data so concurrent group/channel edits are preserved.
+    const stored = await StorageAPI.localGet(['groups', 'channelMap']);
+    const currentGroups = stored.groups || [];
+    const currentMap = stored.channelMap || {};
+
+    const {
+      groups: nextGroups,
+      targetGroup,
+      existing,
+    } = createGroupPath(currentGroups, segments, makeGroupId);
+    if (!targetGroup) return { ok: false };
+
+    const entry = currentMap[channelId] || { name: channelId, groups: [] };
+    const currentMemberGroups = entry.groups || [];
+    const nextMap = currentMemberGroups.includes(targetGroup.id)
+      ? currentMap
+      : {
+          ...currentMap,
+          [channelId]: {
+            ...entry,
+            groups: [...currentMemberGroups, targetGroup.id],
+          },
+        };
+
+    const writes = {};
+    if (!existing) writes.groups = nextGroups;
+    if (nextMap !== currentMap) writes.channelMap = nextMap;
+    if (Object.keys(writes).length === 0) {
+      return { ok: true, existing: true, group: targetGroup };
+    }
+
+    const ok = await StorageAPI.localSet(writes);
+    if (!ok) {
+      log.warn(MOD, `Failed to persist group path "${segments.join('/')}" for ${channelId}`);
+      return { ok: false };
+    }
+
+    if (writes.groups) setGroups(writes.groups);
+    if (writes.channelMap) {
+      setChannelMap(writes.channelMap);
+      channelMapRef.current = writes.channelMap;
+    }
+
+    log.debug(
+      MOD,
+      `${existing ? 'Reused' : 'Created'} group "${segments.join('/')}" for ${channelId}`,
+    );
+    return { ok: true, existing, group: targetGroup };
   }, []);
 
   /**
@@ -452,5 +527,6 @@ export function useStorageSync() {
     updateSettings,
     toggleWatched,
     recordWatchEvent,
+    createGroupPathAndAssign,
   };
 }

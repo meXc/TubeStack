@@ -4,6 +4,7 @@
  */
 import { useCallback, useState } from 'react';
 import { useGroups } from '../context/GroupsContext.jsx';
+import { flattenGroups, getEffectiveChannelIds } from '../utils/group-path.js';
 
 export default function SubscriptionsFilter() {
   const { groups, channelMap } = useGroups();
@@ -17,14 +18,16 @@ export default function SubscriptionsFilter() {
         showAllSubscriptionVideos();
       } else {
         setActiveGroup(group.id);
-        // Filter to group channels only
-        filterSubscriptionVideos(group, channelMap);
+        // Filter to the group's effective channels (own + descendants)
+        filterSubscriptionVideos(groups, channelMap, group);
       }
     },
-    [activeGroup, channelMap],
+    [activeGroup, groups, channelMap],
   );
 
   if (groups.length === 0) return null;
+
+  const flatGroups = flattenGroups(groups);
 
   return (
     <div className="ytsm-reset ytsm-sub-filter-bar">
@@ -39,28 +42,24 @@ export default function SubscriptionsFilter() {
         All
       </button>
       <div className="ytsm-filter-separator" />
-      {groups.map((group) => (
+      {flatGroups.map((group) => (
         <button
           type="button"
           key={group.id}
           className={`ytsm-filter-chip ${activeGroup === group.id ? 'active' : ''}`}
+          data-depth={group.depth}
           onClick={() => handleChipClick(group)}
         >
-          {group.name}
+          {group.path}
         </button>
       ))}
     </div>
   );
 }
 
-function filterSubscriptionVideos(group, channelMap) {
-  // Get channel IDs in this group
-  const groupChannelIds = new Set();
-  for (const [chId, entry] of Object.entries(channelMap)) {
-    if (entry.groups?.includes(group.id)) {
-      groupChannelIds.add(chId);
-    }
-  }
+function filterSubscriptionVideos(groups, channelMap, group) {
+  // Get effective channel IDs (own group + all descendants)
+  const groupChannelIds = new Set(getEffectiveChannelIds(groups, channelMap, group));
 
   // Hide videos from channels not in this group
   const items = document.querySelectorAll('ytd-rich-item-renderer, ytd-grid-video-renderer');
